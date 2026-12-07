@@ -28,7 +28,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 APP = "zmdrop"
-VERSION = "1.0.0"
+VERSION = "1.7.0"
 DEFAULT_PORT = 47820
 DISCOVERY_PORT = 47821
 DEFAULT_DIR = Path.home() / "ZMDrop"
@@ -39,6 +39,9 @@ CONFIG_DIR = Path(os.environ.get("XDG_CONFIG_HOME") or (Path.home() / ".config")
 CONFIG_FILE = CONFIG_DIR / "config.json"
 TOKEN_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789"
 TOKEN_LEN = 10
+AUTH_MAX_FAILS = 5       # неудач с одного IP до блокировки
+AUTH_WINDOW = 600.0      # окно подсчёта, сек
+AUTH_BLOCK = 60.0        # длительность блокировки, сек
 
 EXT_KIND = {
     "image": {".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp", ".svg", ".heic", ".avif"},
@@ -141,6 +144,9 @@ class Handler(BaseHTTPRequestHandler):
     base: Path = DEFAULT_DIR
     port: int = DEFAULT_PORT
     token: str = ""
+    _fails: dict = {}
+    _blocked: dict = {}
+    _guard_lock = threading.Lock()
 
     # ---------- helpers ----------
     def log_message(self, fmt, *args):  # короткий лог запросов в journal
@@ -151,23 +157,64 @@ class Handler(BaseHTTPRequestHandler):
         msg = re.sub(r"([?&]t=)[^&\s\"]+", r"\1***", msg)
         print(f"{self.client_address[0]} {msg}", flush=True)
 
-    def _json(self, obj, status=200):
+    def _json(self, obj, status=200, headers: dict | None = None):
         body = json.dumps(obj, ensure_ascii=False).encode()
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
+        for key, val in (headers or {}).items():
+            self.send_header(key, val)
         self.end_headers()
         self.wfile.write(body)
 
-    def _error(self, status, message):
-        self._json({"ok": False, "error": message}, status)
+    def _error(self, status, message, headers: dict | None = None):
+        self._json({"ok": False, "error": message}, status, headers)
 
     def _client_allowed(self) -> bool:
         ip = self.client_address[0]
         if ip.startswith("::ffff:"):
             ip = ip[7:]
         return is_lan(ip)
+
+    def _client_ip(self) -> str:
+        ip = self.client_address[0]
+        return ip[7:] if ip.startswith("::ffff:") else ip
+
+    def _block_left(self) -> int:
+        ip = self._client_ip()
+        now = time.time()
+        with Handler._guard_lock:
+            until = Handler._blocked.get(ip, 0.0)
+            if until > now:
+                return int(until - now) + 1
+            Handler._blocked.pop(ip, None)
+        return 0
+
+    def _fail_auth(self):
+        ip = self._client_ip()
+        now = time.time()
+        with Handler._guard_lock:
+            hits = [t for t in Handler._fails.get(ip, []) if now - t < AUTH_WINDOW]
+            hits.append(now)
+            if len(hits) >= AUTH_MAX_FAILS:
+                Handler._blocked[ip] = now + AUTH_BLOCK
+                Handler._fails.pop(ip, None)
+                print(f"{ip} заблокирован на {int(AUTH_BLOCK)} с: "
+                      f"{AUTH_MAX_FAILS} неверных токенов", flush=True)
+            else:
+                Handler._fails[ip] = hits
+            if len(Handler._fails) > 500:
+                stale = now - AUTH_WINDOW
+                for key in [k for k, v in Handler._fails.items()
+                            if not v or v[-1] < stale]:
+                    Handler._fails.pop(key, None)
+
+    def _ok_auth(self):
+        ip = self._client_ip()
+        with Handler._guard_lock:
+            Handler._fails.pop(ip, None)
+            Handler._blocked.pop(ip, None)
 
     def _cookie_token(self) -> str:
         raw = self.headers.get("Cookie", "")
@@ -189,7 +236,20 @@ class Handler(BaseHTTPRequestHandler):
 
     def _deny(self, query: dict) -> bool:
         if self._authed(query):
+            self._ok_auth()
             return False
+        wait = self._block_left()
+        if wait:
+            self._error(429, f"слишком много попыток, подожди {wait} с",
+                        {"Retry-After": str(wait)})
+            return True
+        if qval(query, "t") or self.headers.get("X-ZMDrop-Token") or self._cookie_token():
+            self._fail_auth()
+            wait = self._block_left()
+            if wait:
+                self._error(429, f"слишком много попыток, подожди {wait} с",
+                            {"Retry-After": str(wait)})
+                return True
         self._error(401, "нужен токен")
         return True
 
@@ -246,7 +306,17 @@ background:linear-gradient(120deg,#5eead4,#818cf8);color:#07111a}}
         form = urllib.parse.parse_qs(body.decode("utf-8", "replace"))
         tok = (form.get("token", [""])[0] or "").strip()
         if tok and secrets.compare_digest(tok, self.token):
+            self._ok_auth()
             return self._redirect_root()
+        wait = self._block_left()
+        if wait:
+            return self._error(429, f"слишком много попыток, подожди {wait} с",
+                               {"Retry-After": str(wait)})
+        self._fail_auth()
+        wait = self._block_left()
+        if wait:
+            return self._error(429, f"слишком много попыток, подожди {wait} с",
+                               {"Retry-After": str(wait)})
         return self._serve_login(True)
 
     def _resolve(self, rel: str) -> Path | None:
@@ -271,9 +341,20 @@ background:linear-gradient(120deg,#5eead4,#818cf8);color:#07111a}}
         path, query = parsed.path, urllib.parse.parse_qs(parsed.query)
         if path in ("/", "/index.html"):
             if self._authed(query):
+                self._ok_auth()
                 if qval(query, "t"):
                     return self._redirect_root()
                 return self._serve_ui()
+            wait = self._block_left()
+            if wait:
+                return self._error(429, f"слишком много попыток, подожди {wait} с",
+                                   {"Retry-After": str(wait)})
+            if qval(query, "t"):
+                self._fail_auth()
+                wait = self._block_left()
+                if wait:
+                    return self._error(429, f"слишком много попыток, подожди {wait} с",
+                                       {"Retry-After": str(wait)})
             return self._serve_login()
         if path == "/auth":
             return self._serve_login()

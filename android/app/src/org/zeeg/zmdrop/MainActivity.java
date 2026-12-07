@@ -2,7 +2,10 @@ package org.zeeg.zmdrop;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.BroadcastReceiver;
+import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.database.Cursor;
@@ -35,6 +38,10 @@ import java.util.Enumeration;
 
 public class MainActivity extends Activity {
 
+    public static final String EXTRA_INSTALL_URI = "install_uri";
+    public static final String EXTRA_INSTALL_NAME = "install_name";
+    public static final String ACTION_APK_READY = "org.zeeg.zmdrop.APK_READY";
+
     private static final int REQ_FILE = 1001;
     private static final int REQ_TREE = 1002;
     private static final int REQ_NOTIF = 1003;
@@ -44,6 +51,9 @@ public class MainActivity extends Activity {
     private ValueCallback<Uri[]> pendingFiles;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private SharedPreferences prefs;
+    private BroadcastReceiver apkReady;
+    private Uri pendingInstallUri;
+    private String pendingInstallName;
     private volatile boolean connecting = false;
 
     private String pendingUrl, pendingMime, pendingDisp;
@@ -147,9 +157,59 @@ public class MainActivity extends Activity {
         web.setDownloadListener((url, userAgent, disposition, mime, length) ->
                 startDownload(url, mime, disposition));
 
+        apkReady = new BroadcastReceiver() {
+            @Override
+            public void onReceive(Context context, Intent intent) {
+                String uri = intent.getStringExtra(EXTRA_INSTALL_URI);
+                String name = intent.getStringExtra(EXTRA_INSTALL_NAME);
+                if (uri == null) return;
+                pendingInstallUri = Uri.parse(uri);
+                pendingInstallName = name;
+                if (hasWindowFocus()) {
+                    showInstallDialog(pendingInstallUri, pendingInstallName);
+                    pendingInstallUri = null;
+                }
+            }
+        };
+        IntentFilter filter = new IntentFilter(ACTION_APK_READY);
+        try {
+            if (Build.VERSION.SDK_INT >= 33) {
+                registerReceiver(apkReady, filter, Context.RECEIVER_NOT_EXPORTED);
+            } else {
+                registerReceiver(apkReady, filter);
+            }
+        } catch (Exception ignored) { }
+
         setContentView(web);
+        if (savedInstanceState == null) handleInstallIntent(getIntent());
         showConnecting();
         connectAsync();
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        handleInstallIntent(intent);
+    }
+
+    private void handleInstallIntent(Intent intent) {
+        if (intent == null) return;
+        String uri = intent.getStringExtra(EXTRA_INSTALL_URI);
+        if (uri == null) return;
+        intent.removeExtra(EXTRA_INSTALL_URI);
+        intent.removeExtra(EXTRA_INSTALL_NAME);
+        ApkInstaller.install(this, Uri.parse(uri));
+    }
+
+    private void showInstallDialog(final Uri uri, final String name) {
+        if (isFinishing() || (Build.VERSION.SDK_INT >= 17 && isDestroyed())) return;
+        new AlertDialog.Builder(this)
+                .setTitle("Установить APK?")
+                .setMessage(name == null ? "Скачанный файл" : name)
+                .setPositiveButton("Установить", (d, w) -> ApkInstaller.install(this, uri))
+                .setNegativeButton("Позже", null)
+                .show();
     }
 
     // ------------------------------------------------------------------ download
@@ -444,10 +504,19 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         web.onResume();
+        if (pendingInstallUri != null) {
+            Uri uri = pendingInstallUri;
+            String name = pendingInstallName;
+            pendingInstallUri = null;
+            showInstallDialog(uri, name);
+        }
     }
 
     @Override
     protected void onDestroy() {
+        if (apkReady != null) {
+            try { unregisterReceiver(apkReady); } catch (Exception ignored) { }
+        }
         if (web != null) web.destroy();
         super.onDestroy();
     }

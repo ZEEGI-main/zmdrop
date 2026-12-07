@@ -110,7 +110,7 @@ public class DownloadService extends Service {
         String name = displayName(disp, url, mime);
         Uri tree = treeUri(this);
         if (tree == null) {
-            notifyDone(name, "Папка для загрузок не выбрана", null);
+            notifyDone(name, "Папка для загрузок не выбрана", null, null);
             return;
         }
 
@@ -139,7 +139,7 @@ public class DownloadService extends Service {
             conn = (HttpURLConnection) new URL(url).openConnection();
             conn.setConnectTimeout(15000);
             conn.setReadTimeout(30000);
-            conn.setRequestProperty("User-Agent", "zmdrop-android/1.6");
+            conn.setRequestProperty("User-Agent", "zmdrop-android/1.7");
             if (written > 0) conn.setRequestProperty("Range", "bytes=" + written + "-");
             int code = conn.getResponseCode();
             if (code == 416) {
@@ -189,7 +189,7 @@ public class DownloadService extends Service {
             if (written == 0 && partUri != null) {
                 try { DocumentsContract.deleteDocument(getContentResolver(), partUri); } catch (Exception ignored) { }
             }
-            notifyDone(name, "Ошибка: " + msg + (written > 0 ? " · можно докачать" : ""), null);
+            notifyDone(name, "Ошибка: " + msg + (written > 0 ? " · можно докачать" : ""), null, null);
         } finally {
             if (conn != null) conn.disconnect();
         }
@@ -213,7 +213,33 @@ public class DownloadService extends Service {
         Intent view = new Intent(Intent.ACTION_VIEW)
                 .setDataAndType(shown, mime == null ? "*/*" : mime)
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
-        notifyDone(finalName, text, view);
+
+        PendingIntent install = null;
+        if (isApk(finalName, mime)) {
+            getSharedPreferences("zmdrop", MODE_PRIVATE).edit()
+                    .putString("last_apk_uri", shown.toString())
+                    .putString("last_apk_name", finalName).apply();
+
+            // тап по уведомлению и кнопка «Установить» ведут в приложение
+            view = new Intent(this, MainActivity.class)
+                    .putExtra(MainActivity.EXTRA_INSTALL_URI, shown.toString())
+                    .putExtra(MainActivity.EXTRA_INSTALL_NAME, finalName)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            install = PendingIntent.getActivity(this, 3000 + notifyId, view,
+                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+
+            Intent ready = new Intent(MainActivity.ACTION_APK_READY)
+                    .setPackage(getPackageName())
+                    .putExtra(MainActivity.EXTRA_INSTALL_URI, shown.toString())
+                    .putExtra(MainActivity.EXTRA_INSTALL_NAME, finalName);
+            sendBroadcast(ready);
+        }
+        notifyDone(finalName, text, view, install);
+    }
+
+    private static boolean isApk(String name, String mime) {
+        return (name != null && name.toLowerCase(Locale.ROOT).endsWith(".apk"))
+                || ApkProvider.MIME.equals(mime);
     }
 
     private boolean supportsAppend(Uri part) {
@@ -376,7 +402,7 @@ public class DownloadService extends Service {
         nm.notify(FG_ID, build("Скачивание: " + name, text, done, total, null));
     }
 
-    private void notifyDone(String name, String text, Intent view) {
+    private void notifyDone(String name, String text, Intent view, PendingIntent install) {
         NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
         Notification.Builder b = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
                 ? new Notification.Builder(this, CHANNEL)
@@ -390,6 +416,9 @@ public class DownloadService extends Service {
             pi = PendingIntent.getActivity(this, notifyId, view,
                     PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
             b.setContentIntent(pi);
+        }
+        if (install != null) {
+            b.addAction(android.R.drawable.stat_sys_download_done, "Установить", install);
         }
         nm.notify(notifyId++, b.build());
     }
