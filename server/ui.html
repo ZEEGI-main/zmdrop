@@ -1,0 +1,427 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0f17">
+<title>zmdrop</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<style>
+  :root{
+    --bg:#0b0f17; --bg2:#0e1420; --card:rgba(22,30,46,.62); --line:rgba(255,255,255,.08);
+    --text:#e8edf7; --muted:#8b97ad; --accent:#5eead4; --accent2:#818cf8;
+    --danger:#fb7185; --ok:#34d399; --radius:22px;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%}
+  body{
+    margin:0;color:var(--text);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    background:
+      radial-gradient(1200px 700px at 8% -10%, rgba(94,234,212,.14), transparent 60%),
+      radial-gradient(1000px 650px at 100% 0%, rgba(129,140,248,.16), transparent 55%),
+      radial-gradient(900px 700px at 50% 120%, rgba(129,140,248,.10), transparent 60%),
+      var(--bg);
+    min-height:100dvh;
+    padding:max(14px, env(safe-area-inset-top)) 14px calc(28px + env(safe-area-inset-bottom));
+  }
+  body::before{
+    content:"";position:fixed;inset:0;pointer-events:none;opacity:.5;
+    background-image:radial-gradient(rgba(255,255,255,.045) 1px, transparent 1px);
+    background-size:22px 22px;mask-image:linear-gradient(#000,transparent 70%);
+  }
+  .wrap{max-width:880px;margin:0 auto;position:relative;z-index:1}
+
+  header{display:flex;align-items:center;gap:12px;padding:6px 4px 18px}
+  .logo{display:flex;align-items:center;gap:10px;font-weight:800;font-size:22px;letter-spacing:-.4px}
+  .logo svg{filter:drop-shadow(0 4px 14px rgba(94,234,212,.35))}
+  .logo b{background:linear-gradient(100deg,var(--accent),var(--accent2));-webkit-background-clip:text;background-clip:text;color:transparent}
+  .spacer{flex:1}
+  .pill{display:flex;align-items:center;gap:7px;font-size:12.5px;color:var(--muted);
+    background:var(--card);border:1px solid var(--line);padding:7px 12px;border-radius:999px;backdrop-filter:blur(10px)}
+  .dot{width:8px;height:8px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 4px rgba(52,211,153,.14)}
+  .pill.off .dot{background:var(--danger);box-shadow:0 0 0 4px rgba(251,113,133,.14)}
+  .pill.off{color:var(--danger)}
+  .gear{all:unset;cursor:pointer;width:36px;height:36px;border-radius:11px;display:none;place-items:center;
+    color:var(--muted);background:rgba(255,255,255,.04);border:1px solid var(--line);transition:.18s}
+  .gear:hover{color:var(--text);background:rgba(255,255,255,.09)}
+  .gear:active{transform:scale(.95)}
+
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+    backdrop-filter:blur(16px);box-shadow:0 24px 60px -30px rgba(0,0,0,.8)}
+
+  .storage{padding:16px 18px;margin-bottom:14px}
+  .storage .top{display:flex;justify-content:space-between;font-size:13px;color:var(--muted);margin-bottom:10px}
+  .storage b{color:var(--text);font-weight:600}
+  .bar{height:8px;border-radius:99px;background:rgba(255,255,255,.07);overflow:hidden}
+  .bar i{display:block;height:100%;width:0;border-radius:99px;
+    background:linear-gradient(90deg,var(--accent),var(--accent2));transition:width .6s cubic-bezier(.2,.8,.2,1)}
+
+  .zone{display:block;position:relative;padding:34px 20px;text-align:center;border-radius:var(--radius);
+    border:1.5px dashed rgba(255,255,255,.16);background:linear-gradient(180deg,rgba(94,234,212,.06),rgba(129,140,248,.05));
+    cursor:pointer;transition:.2s border-color,.2s transform,.2s background;margin-bottom:14px}
+  .zone:hover,.zone.drag{border-color:var(--accent);transform:translateY(-1px);background:linear-gradient(180deg,rgba(94,234,212,.12),rgba(129,140,248,.10))}
+  .zone .plus{width:52px;height:52px;margin:0 auto 12px;border-radius:16px;display:grid;place-items:center;
+    background:linear-gradient(135deg,var(--accent),var(--accent2));color:#08111a;box-shadow:0 12px 30px -10px rgba(94,234,212,.6)}
+  .zone h2{margin:0 0 4px;font-size:17px}
+  .zone p{margin:0;color:var(--muted);font-size:13px}
+  .zone input{display:none}
+
+  .toolbar{display:flex;align-items:center;gap:10px;margin:20px 2px 12px;flex-wrap:wrap}
+  .crumb{display:flex;align-items:center;gap:6px;font-size:13.5px;color:var(--muted);min-width:0;flex:1}
+  .crumb button{all:unset;color:var(--accent);cursor:pointer;padding:2px 4px}
+  .crumb .sep{opacity:.4}
+  .crumb .cur{color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .btn{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:7px;font-size:13px;
+    padding:9px 13px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.04);color:var(--text);transition:.18s}
+  .btn:hover{background:rgba(255,255,255,.09);border-color:rgba(255,255,255,.16)}
+  .btn:active{transform:scale(.97)}
+
+  .files{display:flex;flex-direction:column;gap:8px}
+  .file{display:flex;align-items:center;gap:12px;padding:11px 13px;border-radius:16px;
+    background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.055);animation:in .25s ease both}
+  @keyframes in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+  .file:active{background:rgba(255,255,255,.06)}
+  .ic{width:42px;height:42px;border-radius:12px;flex:none;display:grid;place-items:center;font-size:19px;
+    background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.06)}
+  .ic img{width:42px;height:42px;object-fit:cover;border-radius:12px}
+  .ic.k-image{background:rgba(94,234,212,.12);color:#5eead4}
+  .ic.k-video{background:rgba(129,140,248,.14);color:#a5b4fc}
+  .ic.k-audio{background:rgba(251,191,36,.14);color:#fcd34d}
+  .ic.k-apk{background:rgba(52,211,153,.14);color:#6ee7b7}
+  .ic.k-archive{background:rgba(251,113,133,.12);color:#fda4af}
+  .ic.k-doc{background:rgba(56,189,248,.13);color:#7dd3fc}
+  .ic.k-dir{background:rgba(129,140,248,.16);color:#c4b5fd}
+  .meta{min-width:0;flex:1}
+  .name{font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .sub{font-size:12px;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .actions{display:flex;gap:6px;flex:none}
+  .act{all:unset;cursor:pointer;width:38px;height:38px;border-radius:11px;display:grid;place-items:center;
+    color:var(--muted);background:rgba(255,255,255,.04);transition:.15s}
+  .act:hover{color:var(--text);background:rgba(255,255,255,.1)}
+  .act.del:hover{color:var(--danger);background:rgba(251,113,133,.12)}
+  .empty{padding:46px 16px;text-align:center;color:var(--muted);font-size:14px}
+  .empty div{font-size:34px;margin-bottom:8px;opacity:.7}
+
+  .uploads{margin-top:14px;display:flex;flex-direction:column;gap:8px}
+  .up{padding:12px 14px;border-radius:14px;background:rgba(255,255,255,.04);border:1px solid var(--line)}
+  .up .row{display:flex;justify-content:space-between;font-size:12.5px;gap:10px;margin-bottom:8px}
+  .up .row span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .up .row span:last-child{color:var(--muted);flex:none}
+  .up .bar{height:6px}
+  .up.done{opacity:.55}
+  .up.fail{border-color:rgba(251,113,133,.4)}
+
+  .toasts{position:fixed;left:50%;bottom:calc(22px + env(safe-area-inset-bottom));transform:translateX(-50%);
+    display:flex;flex-direction:column;gap:8px;z-index:50;pointer-events:none;width:min(92vw,420px)}
+  .toast{background:rgba(18,26,40,.95);border:1px solid var(--line);color:var(--text);font-size:13.5px;
+    padding:11px 15px;border-radius:13px;box-shadow:0 18px 40px -16px #000;animation:toast .25s ease both;backdrop-filter:blur(10px)}
+  .toast.err{border-color:rgba(251,113,133,.5);color:#fecdd3}
+  @keyframes toast{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+
+  @media (max-width:520px){
+    .zone{padding:26px 16px}
+    .file{padding:10px 11px;gap:10px}
+    .ic{width:38px;height:38px}
+    .act{width:36px;height:36px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo">
+      <svg width="26" height="26" viewBox="0 0 512 512"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5eead4"/><stop offset="1" stop-color="#818cf8"/></linearGradient></defs><path d="M256 64c-52 70-116 142-116 218a116 116 0 0 0 232 0c0-76-64-148-116-218z" fill="url(#lg)"/></svg>
+      <b>zmdrop</b>
+    </div>
+    <div class="spacer"></div>
+    <button class="gear" id="gear" title="Настройки" aria-label="Настройки">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.1-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.4 9c.14.4.5.7.94.8H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.55 1z"/></svg>
+    </button>
+    <div class="pill" id="status"><span class="dot"></span><span id="statusText">на связи</span></div>
+  </header>
+
+  <section class="card storage">
+    <div class="top"><span>Хранилище на ПК</span><span id="spaceText">…</span></div>
+    <div class="bar"><i id="spaceBar"></i></div>
+  </section>
+
+  <label class="zone" id="zone">
+    <input type="file" id="picker" multiple>
+    <div class="plus">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+    </div>
+    <h2>Отправь файлы на ПК</h2>
+    <p>Нажми или перетащи — APK, фото, видео, что угодно</p>
+  </label>
+
+  <div class="uploads" id="uploads"></div>
+
+  <div class="toolbar">
+    <div class="crumb" id="crumb"></div>
+    <button class="btn" id="mkdir">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+      Папка
+    </button>
+    <button class="btn" id="refresh" title="Обновить">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-2.64-6.36M21 3v6h-6"/></svg>
+    </button>
+  </div>
+
+  <div class="files" id="files"></div>
+</div>
+<div class="toasts" id="toasts"></div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const state = { path: "", files: [], busy: 0 };
+
+const ICONS = {
+  dir:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>',
+  image:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5" fill="currentColor"/><path d="m4 17 5-5 4 4 3-3 4 4"/></svg>',
+  video:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="5" width="13" height="14" rx="2"/><path d="m16 10 5-3v10l-5-3"/></svg>',
+  audio:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></svg>',
+  apk:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M6 9h12v10a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1z"/><path d="M8 9a4 4 0 0 1 8 0"/><path d="M9 5 8 3M15 5l1-2"/></svg>',
+  archive:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M10 3v6h4V3M12 12v3"/></svg>',
+  doc:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg>',
+  file:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/></svg>',
+};
+
+function toast(msg, isErr) {
+  const el = document.createElement("div");
+  el.className = "toast" + (isErr ? " err" : "");
+  el.textContent = msg;
+  $("#toasts").append(el);
+  setTimeout(() => { el.style.opacity = "0"; el.style.transition = ".3s"; setTimeout(() => el.remove(), 300); }, 2600);
+}
+
+function authToken() {
+  const m = document.cookie.match(/(?:^|;\s*)zmdrop_token=([^;]+)/);
+  return m ? decodeURIComponent(m[1]) : "";
+}
+
+function withToken(url) {
+  const t = authToken();
+  if (!t) return url;
+  return url + (url.includes("?") ? "&" : "?") + "t=" + encodeURIComponent(t);
+}
+
+async function api(url, opts) {
+  const res = await fetch(url, opts);
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || data.ok === false) throw new Error(data.error || ("ошибка " + res.status));
+  return data;
+}
+
+function fmtSize(n) {
+  if (!n) return "0 Б";
+  const u = ["Б", "КБ", "МБ", "ГБ", "ТБ"];
+  let i = 0;
+  while (n >= 1024 && i < u.length - 1) { n /= 1024; i++; }
+  return (n >= 10 || i === 0 ? Math.round(n) : n.toFixed(1)) + " " + u[i];
+}
+
+function fmtDate(ts) {
+  const d = new Date(ts * 1000);
+  const now = new Date();
+  if (d.toDateString() === now.toDateString())
+    return "сегодня, " + d.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
+  return d.toLocaleDateString("ru-RU", { day: "numeric", month: "short" }) + ", " +
+         d.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
+}
+
+function joinPath(name) { return state.path ? state.path + "/" + name : name; }
+
+function setStatus(ok) {
+  const pill = $("#status");
+  pill.classList.toggle("off", !ok);
+  $("#statusText").textContent = ok ? "на связи" : "нет связи";
+}
+
+async function refresh() {
+  try {
+    const data = await api("/api/list?dir=" + encodeURIComponent(state.path));
+    state.files = data.files;
+    renderCrumb();
+    renderFiles();
+    renderSpace(data);
+    setStatus(true);
+  } catch (e) {
+    setStatus(false);
+    if (e.message && !/fetch|Failed|NetworkError/i.test(e.message)) toast(e.message, true);
+  }
+}
+
+function renderSpace(d) {
+  if (!d.total) return;
+  const usedPct = Math.round((d.used / d.total) * 100);
+  $("#spaceBar").style.width = Math.min(100, Math.max(2, usedPct)) + "%";
+  $("#spaceText").innerHTML = "свободно <b>" + fmtSize(d.free) + "</b> из " + fmtSize(d.total);
+}
+
+function renderCrumb() {
+  const c = $("#crumb");
+  c.innerHTML = "";
+  const root = document.createElement("button");
+  root.textContent = "zmdrop";
+  root.onclick = () => { state.path = ""; refresh(); };
+  c.append(root);
+  if (!state.path) return;
+  const parts = state.path.split("/");
+  parts.forEach((part, i) => {
+    const sep = document.createElement("span");
+    sep.className = "sep"; sep.textContent = "/";
+    c.append(sep);
+    if (i === parts.length - 1) {
+      const cur = document.createElement("span");
+      cur.className = "cur"; cur.textContent = part;
+      c.append(cur);
+    } else {
+      const b = document.createElement("button");
+      b.textContent = part;
+      b.onclick = () => { state.path = parts.slice(0, i + 1).join("/"); refresh(); };
+      c.append(b);
+    }
+  });
+}
+
+function renderFiles() {
+  const box = $("#files");
+  box.innerHTML = "";
+  if (!state.files.length) {
+    box.innerHTML = '<div class="empty"><div>🫧</div>Пока пусто. Закинь что-нибудь сверху.</div>';
+    return;
+  }
+  for (const f of state.files) {
+    const row = document.createElement("div");
+    row.className = "file";
+
+    const ic = document.createElement("div");
+    ic.className = "ic k-" + f.kind;
+    ic.innerHTML = ICONS[f.kind] || ICONS.file;
+
+    const meta = document.createElement("div");
+    meta.className = "meta";
+    const name = document.createElement("div");
+    name.className = "name"; name.textContent = f.name;
+    const sub = document.createElement("div");
+    sub.className = "sub";
+    sub.textContent = f.dir ? "папка" : fmtSize(f.size) + " · " + fmtDate(f.mtime);
+    meta.append(name, sub);
+
+    const actions = document.createElement("div");
+    actions.className = "actions";
+
+    if (f.dir) {
+      row.onclick = () => { state.path = joinPath(f.name); refresh(); window.scrollTo({ top: 0, behavior: "smooth" }); };
+    } else {
+      const dl = document.createElement("a");
+      dl.className = "act"; dl.title = "Скачать";
+      dl.href = withToken("/api/download?path=" + encodeURIComponent(joinPath(f.name)));
+      dl.setAttribute("download", f.name);
+      dl.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3v12m0 0 5-5m-5 5-5-5M5 21h14"/></svg>';
+      actions.append(dl);
+    }
+
+    const del = document.createElement("button");
+    del.className = "act del"; del.title = "Удалить";
+    del.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg>';
+    del.onclick = async (ev) => {
+      ev.stopPropagation();
+      if (!confirm("Удалить «" + f.name + "»?")) return;
+      try {
+        await api("/api/file?path=" + encodeURIComponent(joinPath(f.name)), { method: "DELETE" });
+        toast("Удалено");
+        refresh();
+      } catch (e) { toast(e.message, true); }
+    };
+    actions.append(del);
+
+    row.append(ic, meta, actions);
+    box.append(row);
+  }
+}
+
+function uploadOne(file) {
+  return new Promise((resolve) => {
+    const box = $("#uploads");
+    const el = document.createElement("div");
+    el.className = "up";
+    el.innerHTML = '<div class="row"><span></span><span>0%</span></div><div class="bar"><i></i></div>';
+    el.querySelector(".row span").textContent = file.name;
+    box.prepend(el);
+
+    const xhr = new XMLHttpRequest();
+    xhr.open("PUT", "/api/file?dir=" + encodeURIComponent(state.path) +
+                      "&name=" + encodeURIComponent(file.name));
+    xhr.upload.onprogress = (e) => {
+      if (!e.lengthComputable) return;
+      const pct = Math.round((e.loaded / e.total) * 100);
+      el.querySelector(".bar i").style.width = pct + "%";
+      el.querySelector(".row span:last-child").textContent = pct + "%";
+    };
+    xhr.onload = () => {
+      let ok = false;
+      try { ok = JSON.parse(xhr.responseText).ok; } catch (e) {}
+      if (ok) {
+        el.classList.add("done");
+        el.querySelector(".row span:last-child").textContent = "готово ✓";
+        setTimeout(() => el.remove(), 2500);
+      } else {
+        el.classList.add("fail");
+        el.querySelector(".row span:last-child").textContent = "ошибка";
+      }
+      resolve();
+    };
+    xhr.onerror = () => {
+      el.classList.add("fail");
+      el.querySelector(".row span:last-child").textContent = "ошибка сети";
+      resolve();
+    };
+    xhr.send(file);
+  });
+}
+
+async function handleFiles(list) {
+  const files = [...list];
+  if (!files.length) return;
+  state.busy++;
+  for (const f of files) await uploadOne(f);
+  state.busy--;
+  toast(files.length === 1 ? "Файл отправлен" : "Отправлено: " + files.length);
+  refresh();
+}
+
+$("#picker").addEventListener("change", (e) => { handleFiles(e.target.files); e.target.value = ""; });
+
+const zone = $("#zone");
+["dragenter", "dragover"].forEach((ev) => zone.addEventListener(ev, (e) => {
+  e.preventDefault(); zone.classList.add("drag");
+}));
+["dragleave", "drop"].forEach((ev) => zone.addEventListener(ev, (e) => {
+  e.preventDefault(); zone.classList.remove("drag");
+}));
+zone.addEventListener("drop", (e) => handleFiles(e.dataTransfer.files));
+
+$("#refresh").onclick = refresh;
+$("#mkdir").onclick = async () => {
+  const name = prompt("Имя новой папки:");
+  if (!name) return;
+  try {
+    await api("/api/mkdir?dir=" + encodeURIComponent(state.path) + "&name=" + encodeURIComponent(name), { method: "POST" });
+    refresh();
+  } catch (e) { toast(e.message, true); }
+};
+
+const gear = $("#gear");
+if (typeof ZMDropBridge !== "undefined" && ZMDropBridge.settings) {
+  gear.style.display = "grid";
+  gear.onclick = () => ZMDropBridge.settings();
+}
+
+refresh();
+setInterval(() => { if (!state.busy) refresh(); }, 15000);
+window.addEventListener("focus", refresh);
+</script>
+</body>
+</html>
