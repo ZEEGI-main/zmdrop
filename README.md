@@ -20,6 +20,10 @@
 
 <p align="center"><img src="docs/screenshots/portal-desktop.png" alt="Портал на ПК"></p>
 
+| Вход по токену | Выбор папки на телефоне |
+| :---: | :---: |
+| <img src="docs/screenshots/login.png" width="300" alt="Вход по токену"> | <img src="docs/screenshots/folder.png" width="300" alt="Папка загрузок"> |
+
 ## Возможности
 
 - **В обе стороны:** перетащил файл в браузере — он на телефоне; нажал
