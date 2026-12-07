@@ -25,6 +25,7 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Toast;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.net.DatagramPacket;
@@ -63,43 +64,62 @@ public class MainActivity extends Activity {
     private boolean hasPendingDownload = false;
 
     private final String CONNECTING_HTML =
-        "<!doctype html><html><head><meta name='viewport' content='width=device-width,initial-scale=1'>" +
-        "<style>html,body{margin:0;height:100%;background:#0b0f17;color:#e8edf7;" +
-        "font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;display:grid;place-items:center}" +
-        "body{background:radial-gradient(900px 600px at 20% 0%,rgba(94,234,212,.16),transparent 60%)," +
-        "radial-gradient(800px 600px at 100% 100%,rgba(129,140,248,.18),transparent 60%),#0b0f17}" +
-        ".box{text-align:center;padding:24px}.logo{font-size:40px;font-weight:800;letter-spacing:-1px;" +
-        "background:linear-gradient(100deg,#5eead4,#818cf8);-webkit-background-clip:text;background-clip:text;color:transparent}" +
-        ".sp{width:30px;height:30px;margin:22px auto 0;border-radius:50%;border:3px solid rgba(255,255,255,.12);" +
-        "border-top-color:#5eead4;animation:s 1s linear infinite}@keyframes s{to{transform:rotate(360deg)}}" +
-        ".hint{color:#8b97ad;font-size:13px;margin-top:16px}</style></head><body><div class='box'>" +
-        "<div class='logo'>zmdrop</div><div class='sp'></div><div class='hint'>ищу компьютер в сети…</div>" +
-        "</div></body></html>";
+        "<!doctype html><html><head><meta name='viewport' content='width=device-width,initial-scale=1,viewport-fit=cover'>" +
+        "<style>:root{%LOOK%}*{box-sizing:border-box}html,body{margin:0;height:100%}" +
+        "body{background:var(--bg);background:radial-gradient(900px 600px at 20% -10%,color-mix(in srgb,var(--accent) 16%,transparent),transparent 60%)," +
+        "radial-gradient(800px 600px at 100% 110%,color-mix(in srgb,var(--accent2) 14%,transparent),transparent 60%),var(--bg);" +
+        "color:var(--text);font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;display:grid;place-items:center}" +
+        ".box{text-align:center;padding:24px}" +
+        ".logo{font-family:ui-monospace,'SF Mono',Menlo,monospace;font-size:34px;font-weight:600;letter-spacing:-1.5px}" +
+        ".logo i{font-style:normal;color:var(--accent)}" +
+        ".sp{width:30px;height:30px;margin:26px auto 0;border-radius:50%;border:3px solid var(--line);" +
+        "border-top-color:var(--accent);animation:s 1s linear infinite}@keyframes s{to{transform:rotate(360deg)}}" +
+        ".hint{color:var(--muted);font-family:ui-monospace,Menlo,monospace;font-size:11px;letter-spacing:.4px;margin-top:18px}" +
+        "</style></head><body><div class='box'><div class='logo'>zm<i>drop</i></div><div class='sp'></div>" +
+        "<div class='hint'>ищу компьютер в сети</div></div></body></html>";
 
     private final String ERROR_HTML =
-        "<!doctype html><html><head><meta name='viewport' content='width=device-width,initial-scale=1'>" +
-        "<style>html,body{margin:0;min-height:100%;background:#0b0f17;color:#e8edf7;" +
-        "font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}" +
-        "body{background:radial-gradient(900px 600px at 20% 0%,rgba(94,234,212,.14),transparent 60%)," +
-        "radial-gradient(800px 600px at 100% 100%,rgba(129,140,248,.16),transparent 60%),#0b0f17;" +
-        "display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box}" +
-        ".card{max-width:420px;width:100%;text-align:center}.logo{font-size:40px;font-weight:800;letter-spacing:-1px;" +
-        "background:linear-gradient(100deg,#5eead4,#818cf8);-webkit-background-clip:text;background-clip:text;color:transparent}" +
-        "h2{font-size:18px;margin:18px 0 6px}p{color:#8b97ad;font-size:13.5px;margin:0 0 20px;line-height:1.5}" +
-        "input{width:100%;box-sizing:border-box;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12);" +
-        "color:#e8edf7;font-size:15px;padding:13px 14px;border-radius:13px;outline:none;margin-bottom:10px}" +
-        "input:focus{border-color:#5eead4}" +
-        ".b{display:block;width:100%;box-sizing:border-box;padding:14px;border-radius:13px;border:0;font-size:15px;" +
-        "font-weight:600;margin-top:8px;background:linear-gradient(120deg,#5eead4,#818cf8);color:#07111a}" +
-        ".b.ghost{background:rgba(255,255,255,.05);color:#e8edf7;border:1px solid rgba(255,255,255,.12)}" +
-        "</style></head><body><div class='card'><div class='logo'>zmdrop</div>" +
-        "<h2>Компьютер не найден</h2>" +
-        "<p>Телефон и ПК должны быть в одной сети. Адрес и токен показывает ПК: " +
-        "<b>zmdrop --show</b>. Токен вводится один раз и запоминается.</p>" +
-        "<input id='ip' placeholder='192.168.1.10:47820' autocapitalize='off' autocorrect='off' spellcheck='false'>" +
-        "<input id='token' value='%TOKEN%' placeholder='токен' autocapitalize='off' autocorrect='off' spellcheck='false'>" +
-        "<button class='b' onclick=\"ZMDropBridge.connect(document.getElementById('ip').value, document.getElementById('token').value)\">Подключиться</button>" +
-        "<button class='b ghost' onclick='ZMDropBridge.retry()'>Искать снова</button></div></body></html>";
+        "<!doctype html><html><head><meta name='viewport' content='width=device-width,initial-scale=1,viewport-fit=cover'>" +
+        "<style>:root{%LOOK%}*{box-sizing:border-box}html,body{margin:0;min-height:100%}" +
+        "body{background:var(--bg);background:radial-gradient(900px 600px at 20% -10%,color-mix(in srgb,var(--accent) 15%,transparent),transparent 60%)," +
+        "radial-gradient(800px 650px at 100% 110%,color-mix(in srgb,var(--accent2) 13%,transparent),transparent 60%),var(--bg);" +
+        "color:var(--text);font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;" +
+        "display:flex;align-items:center;justify-content:center;padding:max(28px,env(safe-area-inset-top)) 22px max(28px,env(safe-area-inset-bottom))}" +
+        ".card{max-width:430px;width:100%}" +
+        ".logo{font-family:ui-monospace,'SF Mono',Menlo,monospace;font-size:30px;font-weight:600;letter-spacing:-1.5px}" +
+        ".logo i{font-style:normal;color:var(--accent)}" +
+        "h1{font-size:26px;line-height:1.08;letter-spacing:-1px;font-weight:600;margin:22px 0 8px}" +
+        "h1 span{color:var(--accent)}" +
+        "p{color:var(--muted);font-size:13.5px;line-height:1.55;margin:0 0 18px}" +
+        "p b{color:var(--text);font-weight:600}" +
+        "label{display:block;font-family:ui-monospace,Menlo,monospace;font-size:9.5px;letter-spacing:.6px;" +
+        "color:var(--muted);margin:14px 0 7px;text-transform:uppercase}" +
+        "input{width:100%;background:var(--panel);border:1px solid var(--line);color:var(--text);font-size:15px;" +
+        "padding:13px 14px;border-radius:14px;outline:none;font-family:inherit}" +
+        "input:focus{border-color:var(--accent)}" +
+        ".b{display:block;width:100%;padding:14px;border-radius:14px;border:0;font-size:15px;font-weight:600;" +
+        "margin-top:14px;background:var(--accent);color:var(--ink);font-family:inherit}" +
+        ".b:active{opacity:.86}" +
+        ".b.ghost{background:transparent;color:var(--text);border:1px solid var(--line)}" +
+        ".recent{display:flex;flex-wrap:wrap;gap:7px;margin-top:14px}" +
+        ".recent:empty{display:none}" +
+        ".chip{font-family:ui-monospace,Menlo,monospace;font-size:11px;padding:8px 11px;border-radius:999px;" +
+        "border:1px solid var(--line);background:var(--panel);color:var(--muted)}" +
+        "</style></head><body><div class='card'><div class='logo'>zm<i>drop</i></div>" +
+        "<h1>Компьютер <span>не найден</span></h1>" +
+        "<p>Телефон и ПК должны быть в одной сети. Адрес и токен показывает ПК: <b>zmdrop --show</b>. Токен вводится один раз.</p>" +
+        "<label>адрес пк</label>" +
+        "<input id='ip' placeholder='192.168.1.10:47820' autocapitalize='off' autocorrect='off' spellcheck='false' inputmode='url'>" +
+        "<label>токен</label>" +
+        "<input id='token' type='password' value='%TOKEN%' placeholder='10 символов' autocapitalize='off' autocorrect='off' spellcheck='false'>" +
+        "<button class='b' onclick=\"ZMDropBridge.connect(document.getElementById('ip').value,document.getElementById('token').value)\">Подключиться</button>" +
+        "<div class='recent' id='recent'></div>" +
+        "<button class='b ghost' onclick='ZMDropBridge.retry()'>Искать снова</button></div>" +
+        "<script>var R=%RECENT%;var r=document.getElementById('recent');" +
+        "R.forEach(function(h){var b=document.createElement('button');b.className='chip';b.textContent=h;" +
+        "b.onclick=function(){ZMDropBridge.connect(h,document.getElementById('token').value);};r.append(b);});</script>" +
+        "</body></html>";
+
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -107,7 +127,7 @@ public class MainActivity extends Activity {
         prefs = getSharedPreferences("zmdrop", MODE_PRIVATE);
 
         web = new WebView(this);
-        web.setBackgroundColor(0xFF0B0F17);
+        web.setBackgroundColor(bgColor());
 
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
@@ -315,7 +335,8 @@ public class MainActivity extends Activity {
     // ------------------------------------------------------------------ connect
 
     private void showConnecting() {
-        web.loadDataWithBaseURL("http://drop.local/", CONNECTING_HTML, "text/html", "utf-8", null);
+        web.loadDataWithBaseURL("http://drop.local/",
+                CONNECTING_HTML.replace("%LOOK%", lookVars()), "text/html", "utf-8", null);
     }
 
     private void showError() {
@@ -323,7 +344,74 @@ public class MainActivity extends Activity {
         tok = tok.replace("&", "&amp;").replace("<", "&lt;")
                  .replace(">", "&gt;").replace("'", "&#39;").replace("\"", "&quot;");
         web.loadDataWithBaseURL("http://drop.local/",
-                ERROR_HTML.replace("%TOKEN%", tok), "text/html", "utf-8", null);
+                ERROR_HTML.replace("%LOOK%", lookVars())
+                          .replace("%RECENT%", recentJson())
+                          .replace("%TOKEN%", tok),
+                "text/html", "utf-8", null);
+    }
+
+    private String lookVars() {
+        String t = prefs.getString("look_theme", "night");
+        String bg, panel, text, muted, line, accent, accent2;
+        if ("porcelain".equals(t)) {
+            bg = "#edf0f4"; panel = "#ffffff"; text = "#17202b"; muted = "#5d6b7c";
+            line = "rgba(23,32,43,.14)"; accent = "#f2553d"; accent2 = "#2d4bff";
+        } else if ("port".equals(t)) {
+            bg = "#0a1015"; panel = "#111a21"; text = "#e9f1f4"; muted = "#8ea1ab";
+            line = "rgba(255,255,255,.09)"; accent = "#8fe3d2"; accent2 = "#6fb4ff";
+        } else {
+            bg = "#17111b"; panel = "#211827"; text = "#f6edf4"; muted = "#9c889a";
+            line = "rgba(255,255,255,.10)"; accent = "#ffb38a"; accent2 = "#c9b6ff";
+        }
+        String a = prefs.getString("look_accent", "");
+        if (a != null && a.matches("#[0-9a-fA-F]{6}")) accent = a;
+        return "--bg:" + bg + ";--panel:" + panel + ";--text:" + text + ";--muted:" + muted +
+               ";--line:" + line + ";--accent:" + accent + ";--accent2:" + accent2 +
+               ";--ink:" + inkFor(accent) + ";";
+    }
+
+    private int bgColor() {
+        String t = prefs.getString("look_theme", "night");
+        if ("porcelain".equals(t)) return 0xFFEDF0F4;
+        if ("port".equals(t)) return 0xFF0A1015;
+        return 0xFF17111B;
+    }
+
+    private static double channel(int v) {
+        double x = v / 255.0;
+        return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4);
+    }
+
+    private static String inkFor(String hex) {
+        try {
+            int r = Integer.parseInt(hex.substring(1, 3), 16);
+            int g = Integer.parseInt(hex.substring(3, 5), 16);
+            int b = Integer.parseInt(hex.substring(5, 7), 16);
+            double l = 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
+            return l > 0.55 ? "#1b1220" : "#fffaf6";
+        } catch (Exception e) {
+            return "#1b1220";
+        }
+    }
+
+    private String recentJson() {
+        String raw = prefs.getString("recent", "[]");
+        if (raw.length() > 600) return "[]";
+        return raw.matches("\\[\\s*(\"[^\"]*\"\\s*,?\\s*)*\\]") ? raw : "[]";
+    }
+
+    private void addRecent(String url) {
+        try {
+            String h = url.replaceFirst("^https?://", "").replaceAll("/+$", "");
+            JSONArray arr = new JSONArray(prefs.getString("recent", "[]"));
+            JSONArray out = new JSONArray();
+            out.put(h);
+            for (int i = 0; i < arr.length() && out.length() < 5; i++) {
+                String v = arr.optString(i, "");
+                if (!v.isEmpty() && !v.equals(h)) out.put(v);
+            }
+            prefs.edit().putString("recent", out.toString()).apply();
+        } catch (Exception ignored) { }
     }
 
     private void connectAsync() {
@@ -365,6 +453,7 @@ public class MainActivity extends Activity {
     }
 
     private void load(final String url) {
+        addRecent(url);
         ui.post(() -> web.loadUrl(authed(url)));
     }
 
@@ -474,6 +563,16 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void settings() {
             ui.post(MainActivity.this::showSettings);
+        }
+
+        @JavascriptInterface
+        public void saveLook(String theme, String accent) {
+            SharedPreferences.Editor ed = prefs.edit();
+            if ("night".equals(theme) || "porcelain".equals(theme) || "port".equals(theme))
+                ed.putString("look_theme", theme);
+            if (accent != null && accent.matches("#[0-9a-fA-F]{6}")) ed.putString("look_accent", accent);
+            else ed.remove("look_accent");
+            ed.apply();
         }
     }
 

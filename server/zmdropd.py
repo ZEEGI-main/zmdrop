@@ -28,11 +28,13 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 APP = "zmdrop"
-VERSION = "1.7.0"
+VERSION = "1.9.0"
 DEFAULT_PORT = 47820
 DISCOVERY_PORT = 47821
 DEFAULT_DIR = Path.home() / "ZMDrop"
 UI_FILE = Path(__file__).resolve().with_name("ui.html")
+FONT_DIR = Path(__file__).resolve().with_name("fonts")
+FONTS = {"golos.woff2", "mono.woff2"}
 CHUNK = 1024 * 256
 
 CONFIG_DIR = Path(os.environ.get("XDG_CONFIG_HOME") or (Path.home() / ".config")) / APP
@@ -266,25 +268,29 @@ class Handler(BaseHTTPRequestHandler):
         note = ("Токен не подошёл — попробуй ещё раз."
                 if bad else "Введи токен, который показывает ПК: zmdrop --show")
         body = f"""<!doctype html><html lang="ru"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#17111b">
 <title>zmdrop</title><style>
-html,body{{margin:0;height:100%;background:#0b0f17;color:#e8edf7;
+:root{{--bg:#17111b;--panel:#211827;--text:#f6edf4;--muted:#9c889a;
+--line:rgba(255,255,255,.1);--accent:#ffb38a;--accent2:#c9b6ff}}
+*{{box-sizing:border-box}}
+html,body{{margin:0;height:100%;background:var(--bg);color:var(--text);
 font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}}
-body{{background:radial-gradient(900px 600px at 20% 0%,rgba(94,234,212,.16),transparent 60%),
-radial-gradient(800px 600px at 100% 100%,rgba(129,140,248,.18),transparent 60%),#0b0f17;
-display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box}}
-.card{{max-width:400px;width:100%;text-align:center}}
-.logo{{font-size:38px;font-weight:800;letter-spacing:-1px;
-background:linear-gradient(100deg,#5eead4,#818cf8);-webkit-background-clip:text;background-clip:text;color:transparent}}
-p{{color:#8b97ad;font-size:13.5px;line-height:1.5;margin:16px 0}}
-input{{width:100%;box-sizing:border-box;background:rgba(255,255,255,.05);
-border:1px solid rgba(255,255,255,.12);color:#e8edf7;font-size:16px;padding:14px;
-border-radius:13px;outline:none;margin-bottom:10px;text-align:center;letter-spacing:1px}}
-input:focus{{border-color:#5eead4}}
-button{{width:100%;padding:14px;border-radius:13px;border:0;font-size:15px;font-weight:600;
-background:linear-gradient(120deg,#5eead4,#818cf8);color:#07111a}}
-.err{{color:#fb7185}}</style></head><body><div class="card">
-<div class="logo">zmdrop</div>
+body{{background:radial-gradient(900px 600px at 20% -10%,rgba(255,179,138,.16),transparent 60%),
+radial-gradient(800px 600px at 100% 110%,rgba(201,182,255,.13),transparent 60%),var(--bg);
+display:flex;align-items:center;justify-content:center;padding:26px}}
+.card{{max-width:400px;width:100%}}
+.logo{{font-family:ui-monospace,'SF Mono',Menlo,monospace;font-size:32px;font-weight:600;letter-spacing:-1.5px}}
+.logo i{{font-style:normal;color:var(--accent)}}
+p{{color:var(--muted);font-size:13.5px;line-height:1.5;margin:14px 0 18px}}
+input{{width:100%;background:var(--panel);border:1px solid var(--line);color:var(--text);
+font-size:16px;padding:14px;border-radius:14px;outline:none;margin-bottom:10px;
+text-align:center;letter-spacing:2px;font-family:ui-monospace,Menlo,monospace}}
+input:focus{{border-color:var(--accent)}}
+button{{width:100%;padding:14px;border-radius:14px;border:0;font-size:15px;font-weight:600;
+background:var(--accent);color:#241625;font-family:inherit}}
+.err{{color:#ff8a8a}}</style></head><body><div class="card">
+<div class="logo">zm<i>drop</i></div>
 <p class="{'err' if bad else ''}">{note}</p>
 <form method="post" action="/auth">
 <input name="token" placeholder="токен" autocomplete="off" autocapitalize="off" spellcheck="false">
@@ -377,6 +383,8 @@ background:linear-gradient(120deg,#5eead4,#818cf8);color:#07111a}}
             return self._serve_manifest()
         if path == "/icon.svg":
             return self._serve_icon()
+        if path.startswith("/fonts/") and path.rsplit("/", 1)[-1] in FONTS:
+            return self._serve_font(path.rsplit("/", 1)[-1])
         return self._error(404, "не найдено")
 
     def do_PUT(self):
@@ -565,11 +573,24 @@ background:linear-gradient(120deg,#5eead4,#818cf8);color:#07111a}}
         self.end_headers()
         self.wfile.write(body)
 
+    def _serve_font(self, name: str):
+        file = FONT_DIR / name
+        try:
+            body = file.read_bytes()
+        except OSError:
+            return self._error(404, "нет шрифта")
+        self.send_response(200)
+        self.send_header("Content-Type", "font/woff2")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "public, max-age=31536000, immutable")
+        self.end_headers()
+        self.wfile.write(body)
+
     def _serve_manifest(self):
         body = json.dumps({
             "name": "zmdrop", "short_name": "zmdrop", "start_url": "/",
-            "display": "standalone", "background_color": "#0b0f17",
-            "theme_color": "#0b0f17",
+            "display": "standalone", "background_color": "#17111b",
+            "theme_color": "#17111b",
             "icons": [{"src": "/icon.svg", "sizes": "any", "type": "image/svg+xml"}],
         }, ensure_ascii=False).encode()
         self.send_response(200)
@@ -590,9 +611,10 @@ background:linear-gradient(120deg,#5eead4,#818cf8);color:#07111a}}
 
 ICON_SVG = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
 <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
-<stop offset="0" stop-color="#5eead4"/><stop offset="1" stop-color="#818cf8"/></linearGradient></defs>
-<rect width="512" height="512" rx="112" fill="#0b0f17"/>
+<stop offset="0" stop-color="#ffb38a"/><stop offset="1" stop-color="#c9b6ff"/></linearGradient></defs>
+<rect width="512" height="512" rx="112" fill="#17111b"/>
 <path d="M256 96c-46 62-104 126-104 194a104 104 0 0 0 208 0c0-68-58-132-104-194z" fill="url(#g)"/>
+<path d="M256 168c-28 38-58 74-58 108a58 58 0 0 0 116 0c0-34-30-70-58-108z" fill="#17111b" opacity=".18"/>
 </svg>"""
 
 
