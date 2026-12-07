@@ -4,7 +4,6 @@ import android.app.Activity;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Build;
-import android.provider.Settings;
 import android.widget.Toast;
 
 import java.io.File;
@@ -20,18 +19,7 @@ final class ApkInstaller {
     static void install(final Activity act, final Uri source) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
                 && !act.getPackageManager().canRequestPackageInstalls()) {
-            Toast.makeText(act, "Разреши установку из этого источника и нажми ещё раз",
-                    Toast.LENGTH_LONG).show();
-            try {
-                Intent s = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                        Uri.parse("package:" + act.getPackageName()));
-                s.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                act.startActivity(s);
-            } catch (Exception e) {
-                Toast.makeText(act,
-                        "Открой: Настройки → Приложения → zmdrop → Установка неизвестных приложений",
-                        Toast.LENGTH_LONG).show();
-            }
+            Toast.makeText(act, "Нет разрешения на установку APK", Toast.LENGTH_LONG).show();
             return;
         }
 

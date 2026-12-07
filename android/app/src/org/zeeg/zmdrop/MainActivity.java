@@ -15,6 +15,7 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.DocumentsContract;
+import android.provider.Settings;
 import android.view.KeyEvent;
 import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
@@ -54,6 +55,8 @@ public class MainActivity extends Activity {
     private BroadcastReceiver apkReady;
     private Uri pendingInstallUri;
     private String pendingInstallName;
+    private Uri pendingPermissionUri;
+    private String pendingPermissionName;
     private volatile boolean connecting = false;
 
     private String pendingUrl, pendingMime, pendingDisp;
@@ -197,9 +200,11 @@ public class MainActivity extends Activity {
         if (intent == null) return;
         String uri = intent.getStringExtra(EXTRA_INSTALL_URI);
         if (uri == null) return;
+        pendingInstallUri = Uri.parse(uri);
+        pendingInstallName = intent.getStringExtra(EXTRA_INSTALL_NAME);
         intent.removeExtra(EXTRA_INSTALL_URI);
         intent.removeExtra(EXTRA_INSTALL_NAME);
-        ApkInstaller.install(this, Uri.parse(uri));
+        if (hasWindowFocus()) beginInstall(pendingInstallUri, pendingInstallName);
     }
 
     private void showInstallDialog(final Uri uri, final String name) {
@@ -207,9 +212,44 @@ public class MainActivity extends Activity {
         new AlertDialog.Builder(this)
                 .setTitle("Установить APK?")
                 .setMessage(name == null ? "Скачанный файл" : name)
-                .setPositiveButton("Установить", (d, w) -> ApkInstaller.install(this, uri))
+                .setPositiveButton("Установить", (d, w) -> beginInstall(uri, name))
                 .setNegativeButton("Позже", null)
                 .show();
+    }
+
+    /** Установка с запросом разрешения «неизвестные источники» и автопродолжением. */
+    private void beginInstall(final Uri uri, final String name) {
+        pendingInstallUri = null;
+        pendingInstallName = null;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+                && !getPackageManager().canRequestPackageInstalls()) {
+            pendingPermissionUri = uri;
+            pendingPermissionName = name;
+            new AlertDialog.Builder(this)
+                    .setTitle("Разрешить установку APK?")
+                    .setMessage("Android должен разрешить zmdrop устанавливать приложения. "
+                            + "После разрешения установка продолжится сама.")
+                    .setPositiveButton("Разрешить", (d, w) -> openInstallSettings())
+                    .setNegativeButton("Отмена", (d, w) -> {
+                        pendingPermissionUri = null;
+                        pendingPermissionName = null;
+                    })
+                    .show();
+            return;
+        }
+        ApkInstaller.install(this, uri);
+    }
+
+    private void openInstallSettings() {
+        try {
+            Intent s = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                    Uri.parse("package:" + getPackageName()));
+            startActivity(s);
+        } catch (Exception e) {
+            toast("Открой: Настройки → Приложения → zmdrop → Установка неизвестных приложений");
+            pendingPermissionUri = null;
+            pendingPermissionName = null;
+        }
     }
 
     // ------------------------------------------------------------------ download
@@ -504,11 +544,21 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         web.onResume();
-        if (pendingInstallUri != null) {
+        if (pendingPermissionUri != null) {
+            if (getPackageManager().canRequestPackageInstalls()) {
+                Uri uri = pendingPermissionUri;
+                pendingPermissionUri = null;
+                pendingPermissionName = null;
+                ApkInstaller.install(this, uri);
+            } else {
+                pendingPermissionUri = null;
+                pendingPermissionName = null;
+                toast("Разрешение не выдано");
+            }
+        } else if (pendingInstallUri != null) {
             Uri uri = pendingInstallUri;
             String name = pendingInstallName;
-            pendingInstallUri = null;
-            showInstallDialog(uri, name);
+            beginInstall(uri, name);
         }
     }
 
