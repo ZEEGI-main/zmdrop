@@ -28,11 +28,12 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 APP = "zmdrop"
-VERSION = "1.9.0"
+VERSION = "2.0.0"
 DEFAULT_PORT = 47820
 DISCOVERY_PORT = 47821
 DEFAULT_DIR = Path.home() / "ZMDrop"
 UI_FILE = Path(__file__).resolve().with_name("ui.html")
+LITE_UI_FILE = Path(__file__).resolve().with_name("ui-lite.html")   # для старых браузеров
 FONT_DIR = Path(__file__).resolve().with_name("fonts")
 FONTS = {"golos.woff2", "mono.woff2"}
 CHUNK = 1024 * 256
@@ -87,7 +88,27 @@ def is_lan(ip: str) -> bool:
         return False
     if addr.is_private or addr.is_loopback or addr.is_link_local:
         return True
+    if any(addr in net for net in EXTRA_NETS):
+        return True
     return addr in ipaddress.ip_network("100.64.0.0/10")
+
+
+def load_extra_networks() -> list:
+    """Доп. сети из config.json: "allow_networks": ["212.18.0.0/24"]."""
+    nets = []
+    try:
+        data = json.loads(CONFIG_FILE.read_text(encoding="utf-8"))
+        for item in data.get("allow_networks", []) or []:
+            try:
+                nets.append(ipaddress.ip_network(str(item).strip(), strict=False))
+            except ValueError:
+                print(f"zmdrop: пропускаю неверную сеть в allow_networks: {item!r}")
+    except (OSError, ValueError, AttributeError):
+        pass
+    return nets
+
+
+EXTRA_NETS = load_extra_networks()
 
 
 def load_token() -> str:
@@ -100,7 +121,14 @@ def load_token() -> str:
         pass
     tok = "".join(secrets.choice(TOKEN_ALPHABET) for _ in range(TOKEN_LEN))
     CONFIG_DIR.mkdir(parents=True, exist_ok=True)
-    CONFIG_FILE.write_text(json.dumps({"token": tok}), encoding="utf-8")
+    try:
+        data = json.loads(CONFIG_FILE.read_text(encoding="utf-8"))
+        if not isinstance(data, dict):
+            data = {}
+    except (OSError, ValueError):
+        data = {}
+    data["token"] = tok
+    CONFIG_FILE.write_text(json.dumps(data), encoding="utf-8")
     try:
         os.chmod(CONFIG_FILE, 0o600)
     except OSError:
@@ -561,9 +589,16 @@ background:var(--accent);color:#241625;font-family:inherit}}
             pass
 
     # ---------- static ----------
+    def _legacy_browser(self) -> bool:
+        """Старый WebView (Android 5–6, Chrome < 80) не тянет основной интерфейс."""
+        if "lite=1" in (self.path or ""):
+            return True
+        m = re.search(r"Chrome/(\d+)", self.headers.get("User-Agent") or "")
+        return bool(m) and int(m.group(1)) < 80
+
     def _serve_ui(self):
         try:
-            body = UI_FILE.read_bytes()
+            body = (LITE_UI_FILE if self._legacy_browser() else UI_FILE).read_bytes()
         except OSError:
             body = "<h1>zmdrop</h1><p>ui.html не найден рядом с zmdropd.py</p>".encode()
         self.send_response(200)

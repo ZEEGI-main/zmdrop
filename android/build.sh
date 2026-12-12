@@ -12,6 +12,7 @@ TOOLS="$SDK/build-tools/$BT"
 
 [ -f "$TOOLS/aapt2" ] || { echo "нет aapt2 в $TOOLS"; exit 1; }
 [ -f "$AJAR" ] || { echo "нет android.jar для $PLATFORM"; exit 1; }
+[ -f libs/core-3.5.3.jar ] || { echo "нет libs/core-3.5.3.jar (ZXing core для QR)"; exit 1; }
 
 echo "=== zmdrop apk · build-tools $BT · $PLATFORM ==="
 rm -rf build
@@ -27,21 +28,22 @@ echo "[2/6] линковка"
   --manifest AndroidManifest.xml \
   -R build/res.zip \
   --java build/gen \
-  --min-sdk-version 24 \
+  --min-sdk-version 21 \
   --target-sdk-version 34 \
-  --version-code 10 \
-  --version-name 1.9 \
+  --version-code 12 \
+  --version-name 2.0.0 \
   --auto-add-overlay
 
 echo "[3/6] javac"
 javac -encoding UTF-8 -source 11 -target 11 -Xlint:-options \
-  -classpath "$AJAR" \
+  -classpath "$AJAR:libs/core-3.5.3.jar" \
   -d build/classes \
   build/gen/org/zeeg/zmdrop/R.java \
   $(find app/src -name '*.java')
 
 echo "[4/6] d8"
-"$TOOLS/d8" --release --lib "$AJAR" --min-api 24 --output build/dex \
+"$TOOLS/d8" --release --lib "$AJAR" --min-api 21 --output build/dex \
+  libs/core-3.5.3.jar \
   $(find build/classes -name '*.class')
 
 echo "[5/6] упаковка"

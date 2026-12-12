@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#17111b">
+<title>zmdrop</title>
+<link rel="icon" href="/icon.svg">
+<!-- Облегчённый портал для старых браузеров (Android 5–6, Chrome < 80):
+     только flexbox и ES5, без сеток, color-mix, async. Сервер отдаёт его сам по User-Agent. -->
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: #17111b; color: #f6edf4;
+    font: 15px/1.45 "Golos Text", Roboto, sans-serif; }
+  button { font: inherit; color: inherit; }
+  .top { position: fixed; top: 0; left: 0; right: 0; z-index: 5; background: #211827;
+    border-bottom: 1px solid rgba(255,255,255,.10); padding: 10px 12px 8px; }
+  .bar { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; }
+  .logo { font-weight: 700; font-size: 18px; -webkit-flex: 1; flex: 1; }
+  .logo i { font-style: normal; color: #ffb38a; }
+  .ib { color: #f6edf4; background: #271c2f; border: 1px solid rgba(255,255,255,.10); border-radius: 12px;
+    min-width: 40px; height: 40px; padding: 0 10px; margin-left: 8px; font-size: 18px; }
+  .ib:active { background: #3a2a44; }
+  .crumbs { margin-top: 8px; white-space: nowrap; overflow-x: auto; color: #9c889a; font-size: 14px; }
+  .crumbs::-webkit-scrollbar { display: none; }
+  .crumbs span { color: #ffb38a; padding: 4px 2px; }
+  .space { margin-top: 6px; height: 4px; background: rgba(255,255,255,.08); border-radius: 2px; overflow: hidden; }
+  .space i { display: block; height: 4px; background: #ffb38a; width: 0; }
+  .spacetxt { font-size: 12px; color: #7f6d7d; margin-top: 3px; }
+  main { padding: 128px 10px 90px; }
+  .row { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center;
+    background: #211827; border: 1px solid rgba(255,255,255,.055); border-radius: 14px;
+    padding: 8px 8px 8px 10px; margin-bottom: 8px; min-height: 58px; }
+  .row:active { background: #2c2034; }
+  .ic { width: 40px; height: 40px; border-radius: 12px; background: #271c2f; text-align: center;
+    line-height: 40px; font-size: 13px; font-weight: 700; color: #c9b6ff; -webkit-flex: none; flex: none; }
+  .ic.d { color: #ffb38a; font-size: 20px; }
+  .meta { -webkit-flex: 1; flex: 1; min-width: 0; margin: 0 8px 0 10px; }
+  .nm { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sub { font-size: 12px; color: #9c889a; }
+  .act { display: block; width: 40px; height: 40px; line-height: 40px; text-align: center; border-radius: 12px;
+    background: #271c2f; color: #ffb38a; text-decoration: none; font-size: 18px; margin-left: 6px;
+    border: 0; padding: 0; -webkit-flex: none; flex: none; }
+  .act.del { color: #ff8a8a; }
+  .empty { text-align: center; color: #7f6d7d; padding: 40px 10px; }
+  .fab { position: fixed; right: 16px; bottom: 18px; z-index: 6; background: #ffb38a; color: #241625;
+    border: 0; border-radius: 18px; height: 54px; padding: 0 20px; font-weight: 700; font-size: 16px;
+    box-shadow: 0 6px 18px rgba(0,0,0,.45); }
+  .ups { position: fixed; left: 10px; right: 10px; bottom: 84px; z-index: 6; }
+  .up { background: #271c2f; border: 1px solid rgba(255,255,255,.10); border-radius: 12px;
+    padding: 8px 10px; margin-top: 6px; font-size: 13px; }
+  .up .t { display: -webkit-flex; display: flex; }
+  .up .t b { -webkit-flex: 1; flex: 1; font-weight: 400; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-right: 8px; }
+  .up .p { height: 4px; background: rgba(255,255,255,.08); border-radius: 2px; margin-top: 6px; overflow: hidden; }
+  .up .p i { display: block; height: 4px; width: 0; background: #ffb38a; }
+  .up.fail .p i { background: #ff8a8a; }
+  .up.done .p i { background: #8fe3b0; }
+  .toast { position: fixed; left: 50%; top: 14px; z-index: 9; -webkit-transform: translateX(-50%); transform: translateX(-50%);
+    background: #271c2f; border: 1px solid rgba(255,255,255,.12); border-radius: 12px; padding: 9px 14px;
+    font-size: 14px; display: none; max-width: 90%; }
+  .toast.err { color: #ff8a8a; }
+  #file { display: none; }
+</style>
+</head>
+<body>
+<div class="top">
+  <div class="bar">
+    <div class="logo">zm<i>drop</i></div>
+    <button class="ib" id="mk" title="Новая папка"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle"><path d="M3 7h6l2 2h10v10H3zM12 12v5M9.5 14.5h5"/></svg></button>
+    <button class="ib" id="rf" title="Обновить"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6"/></svg></button>
+    <button class="ib" id="st" title="Настройки" style="display:none"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle"><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19 12l2-1-2-4-2 1-2-2V4h-4v2l-2 2-2-1-2 4 2 1v0l-2 1 2 4 2-1 2 2v2h4v-2l2-2 2 1 2-4z"/></svg></button>
+  </div>
+  <div class="crumbs" id="crumbs"></div>
+  <div class="space"><i id="spbar"></i></div>
+  <div class="spacetxt" id="sptxt"></div>
+</div>
+<main id="list"><div class="empty">Загрузка…</div></main>
+<div class="ups" id="ups"></div>
+<button class="fab" id="upbtn">↑ Отправить</button>
+<input type="file" id="file" multiple>
+<div class="toast" id="toast"></div>
+<script>
+(function () {
+  "use strict";
+  var path = "";
+  var $ = function (id) { return document.getElementById(id); };
+  var hasBridge = typeof ZMDropBridge !== "undefined";
+
+  function toast(msg, err) {
+    var t = $("toast");
+    t.textContent = msg;
+    t.className = "toast" + (err ? " err" : "");
+    t.style.display = "block";
+    clearTimeout(toast.h);
+    toast.h = setTimeout(function () { t.style.display = "none"; }, 2600);
+  }
+  function token() {
+    var m = document.cookie.match(/(?:^|;\s*)zmdrop_token=([^;]+)/);
+    return m ? decodeURIComponent(m[1]) : "";
+  }
+  function withToken(url) {
+    var t = token();
+    return t ? url + (url.indexOf("?") >= 0 ? "&" : "?") + "t=" + encodeURIComponent(t) : url;
+  }
+  function req(method, url, body, cb) {
+    var x = new XMLHttpRequest();
+    x.open(method, url);
+    x.onload = function () {
+      var d = {};
+      try { d = JSON.parse(x.responseText); } catch (e) {}
+      if (x.status >= 400 || d.ok === false) cb(new Error(d.error || ("ошибка " + x.status)));
+      else cb(null, d);
+    };
+    x.onerror = function () { cb(new Error("нет связи с ПК")); };
+    x.send(body || null);
+  }
+  function size(n) {
+    if (!n) return "0 Б";
+    var u = ["Б", "КБ", "МБ", "ГБ", "ТБ"], i = 0;
+    while (n >= 1024 && i < u.length - 1) { n /= 1024; i++; }
+    return (n >= 10 || i === 0 ? Math.round(n) : n.toFixed(1)) + " " + u[i];
+  }
+  function date(s) {
+    var d = new Date(s * 1000);
+    function p(v) { return (v < 10 ? "0" : "") + v; }
+    return p(d.getDate()) + "." + p(d.getMonth() + 1) + " " + p(d.getHours()) + ":" + p(d.getMinutes());
+  }
+  function join(name) { return path ? path + "/" + name : name; }
+  function ext(name) {
+    var i = name.lastIndexOf(".");
+    return i > 0 ? name.slice(i + 1, i + 4).toUpperCase() : "•";
+  }
+
+  function crumbs() {
+    var box = $("crumbs");
+    box.innerHTML = "";
+    var parts = path ? path.split("/") : [];
+    function add(label, target) {
+      var s = document.createElement("span");
+      s.textContent = label;
+      s.onclick = function () { path = target; load(); };
+      box.appendChild(s);
+    }
+    add("ZMDrop", "");
+    for (var i = 0; i < parts.length; i++) {
+      box.appendChild(document.createTextNode(" / "));
+      add(parts[i], parts.slice(0, i + 1).join("/"));
+    }
+  }
+
+  function render(files) {
+    var box = $("list");
+    box.innerHTML = "";
+    if (path) {
+      var up = document.createElement("div");
+      up.className = "row";
+      up.innerHTML = '<div class="ic d">↩</div><div class="meta"><div class="nm">Назад</div></div>';
+      up.onclick = function () { path = path.indexOf("/") >= 0 ? path.slice(0, path.lastIndexOf("/")) : ""; load(); };
+      box.appendChild(up);
+    }
+    if (!files.length) {
+      var e = document.createElement("div");
+      e.className = "empty";
+      e.textContent = "Папка пуста. Нажми «Отправить», чтобы закинуть файл на ПК.";
+      box.appendChild(e);
+      return;
+    }
+    files.forEach(function (f) {
+      var row = document.createElement("div");
+      row.className = "row";
+      var ic = document.createElement("div");
+      ic.className = "ic" + (f.dir ? " d" : "");
+      ic.textContent = f.dir ? "📁" : ext(f.name);
+      var meta = document.createElement("div");
+      meta.className = "meta";
+      var nm = document.createElement("div");
+      nm.className = "nm";
+      nm.textContent = f.name;
+      var sub = document.createElement("div");
+      sub.className = "sub";
+      sub.textContent = (f.dir ? "папка" : size(f.size)) + " · " + date(f.mtime);
+      meta.appendChild(nm);
+      meta.appendChild(sub);
+      row.appendChild(ic);
+      row.appendChild(meta);
+      if (f.dir) {
+        row.onclick = function () { path = join(f.name); load(); window.scrollTo(0, 0); };
+      } else {
+        var dl = document.createElement("a");
+        dl.className = "act";
+        dl.textContent = "↓";
+        dl.href = withToken("/api/download?path=" + encodeURIComponent(join(f.name)));
+        dl.setAttribute("download", f.name);
+        dl.onclick = function (ev) { ev.stopPropagation(); toast("Скачиваю " + f.name); };
+        row.appendChild(dl);
+        row.onclick = function () { dl.click(); };
+      }
+      var del = document.createElement("button");
+      del.className = "act del";
+      del.textContent = "✕";
+      del.onclick = function (ev) {
+        ev.stopPropagation();
+        if (!window.confirm("Удалить «" + f.name + "» с ПК?")) return;
+        req("DELETE", "/api/file?path=" + encodeURIComponent(join(f.name)), null, function (err) {
+          if (err) toast(err.message, true); else { toast("Удалено"); load(); }
+        });
+      };
+      row.appendChild(del);
+      box.appendChild(row);
+    });
+  }
+
+  function load() {
+    crumbs();
+    req("GET", "/api/list?dir=" + encodeURIComponent(path), null, function (err, d) {
+      if (err) { $("list").innerHTML = ""; toast(err.message, true); return; }
+      render(d.files || []);
+      if (d.total) {
+        $("spbar").style.width = Math.round(d.used / d.total * 100) + "%";
+        $("sptxt").textContent = "свободно " + size(d.free) + " из " + size(d.total);
+      }
+    });
+  }
+
+  function upload(file, done) {
+    var el = document.createElement("div");
+    el.className = "up";
+    el.innerHTML = '<div class="t"><b></b><span>0%</span></div><div class="p"><i></i></div>';
+    el.querySelector("b").textContent = file.name;
+    var pct = el.querySelector("span"), bar = el.querySelector(".p i");
+    $("ups").insertBefore(el, $("ups").firstChild);
+    var x = new XMLHttpRequest();
+    x.open("PUT", "/api/file?dir=" + encodeURIComponent(path) + "&name=" + encodeURIComponent(file.name));
+    x.upload.onprogress = function (e) {
+      if (!e.lengthComputable) return;
+      var p = Math.round(e.loaded / e.total * 100);
+      bar.style.width = p + "%";
+      pct.textContent = p + "%";
+    };
+    x.onload = function () {
+      var ok = false;
+      try { ok = JSON.parse(x.responseText).ok; } catch (e) {}
+      el.className = "up " + (ok ? "done" : "fail");
+      pct.textContent = ok ? "готово" : "ошибка";
+      bar.style.width = "100%";
+      setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, ok ? 2400 : 6000);
+      done();
+    };
+    x.onerror = function () {
+      el.className = "up fail";
+      pct.textContent = "ошибка сети";
+      done();
+    };
+    x.send(file);
+  }
+
+  $("upbtn").onclick = function () { $("file").click(); };
+  $("file").onchange = function () {
+    var list = [].slice.call(this.files || []);
+    this.value = "";
+    (function next() {
+      var f = list.shift();
+      if (f) upload(f, next); else load();
+    })();
+  };
+  $("rf").onclick = load;
+  $("mk").onclick = function () {
+    var name = window.prompt("Имя новой папки");
+    if (!name) return;
+    req("POST", "/api/mkdir?dir=" + encodeURIComponent(path) + "&name=" + encodeURIComponent(name), null, function (err) {
+      if (err) toast(err.message, true); else load();
+    });
+  };
+  if (hasBridge && ZMDropBridge.settings) {
+    $("st").style.display = "";
+    $("st").onclick = function () { ZMDropBridge.settings(); };
+  }
+  load();
+})();
+</script>
+</body>
+</html>

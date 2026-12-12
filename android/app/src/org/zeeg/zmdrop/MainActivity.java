@@ -43,10 +43,12 @@ public class MainActivity extends Activity {
     public static final String EXTRA_INSTALL_URI = "install_uri";
     public static final String EXTRA_INSTALL_NAME = "install_name";
     public static final String ACTION_APK_READY = "org.zeeg.zmdrop.APK_READY";
+    private DownloadPanel dlPanel;
 
     private static final int REQ_FILE = 1001;
     private static final int REQ_TREE = 1002;
     private static final int REQ_NOTIF = 1003;
+    private static final int REQ_QR = 1004;
     private static final int DISCOVERY_PORT = 47821;
 
     private WebView web;
@@ -59,6 +61,7 @@ public class MainActivity extends Activity {
     private Uri pendingPermissionUri;
     private String pendingPermissionName;
     private volatile boolean connecting = false;
+    private volatile boolean manualConnect = false;
 
     private String pendingUrl, pendingMime, pendingDisp;
     private boolean hasPendingDownload = false;
@@ -107,12 +110,13 @@ public class MainActivity extends Activity {
         "border:1px solid var(--line);background:var(--panel);color:var(--muted)}" +
         "</style></head><body><div class='card'><div class='logo'>zm<i>drop</i></div>" +
         "<h1>Компьютер <span>не найден</span></h1>" +
-        "<p>Телефон и ПК должны быть в одной сети. Адрес и токен показывает ПК: <b>zmdrop --show</b>. Токен вводится один раз.</p>" +
+        "<p>Телефон и ПК должны быть в одной сети. Адрес и токен показывает ПК: <b>zmdrop --show</b> — или наведи камеру на QR-код с экрана ПК. Токен вводится один раз.</p>" +
         "<label>адрес пк</label>" +
         "<input id='ip' placeholder='192.168.1.10:47820' autocapitalize='off' autocorrect='off' spellcheck='false' inputmode='url'>" +
         "<label>токен</label>" +
         "<input id='token' type='password' value='%TOKEN%' placeholder='10 символов' autocapitalize='off' autocorrect='off' spellcheck='false'>" +
         "<button class='b' onclick=\"ZMDropBridge.connect(document.getElementById('ip').value,document.getElementById('token').value)\">Подключиться</button>" +
+        "<button class='b ghost' onclick='ZMDropBridge.scanQr()'>Сканировать QR с ПК</button>" +
         "<div class='recent' id='recent'></div>" +
         "<button class='b ghost' onclick='ZMDropBridge.retry()'>Искать снова</button></div>" +
         "<script>var R=%RECENT%;var r=document.getElementById('recent');" +
@@ -203,7 +207,11 @@ public class MainActivity extends Activity {
             }
         } catch (Exception ignored) { }
 
-        setContentView(web);
+        android.widget.FrameLayout root = new android.widget.FrameLayout(this);
+        root.addView(web, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        dlPanel = new DownloadPanel(this, root);
+        dlPanel.register();
+        setContentView(root);
         if (savedInstanceState == null) handleInstallIntent(getIntent());
         showConnecting();
         connectAsync();
@@ -428,12 +436,16 @@ public class MainActivity extends Activity {
         new Thread(() -> {
             String saved = prefs.getString("url", null);
             if (saved != null && ping(saved)) {
-                load(saved);
+                if (!manualConnect) load(saved);
                 connecting = false;
                 return;
             }
             final String found = discover();
             ui.post(() -> {
+                if (manualConnect) {
+                    connecting = false;
+                    return;
+                }
                 if (found != null) {
                     prefs.edit().putString("url", found).apply();
                     load(found);
@@ -455,6 +467,60 @@ public class MainActivity extends Activity {
     private void load(final String url) {
         addRecent(url);
         ui.post(() -> web.loadUrl(authed(url)));
+    }
+
+    // ------------------------------------------------------------------ qr
+
+    private void startQr() {
+        try {
+            startActivityForResult(new Intent(this, QrScanActivity.class), REQ_QR);
+        } catch (Exception e) {
+            toast("Камера недоступна на этом устройстве");
+        }
+    }
+
+    /** QR с ПК: http://ip:47820/?t=токен → сразу сохранить и подключиться. */
+    private void applyScanned(String text) {
+        String s = text == null ? "" : text.trim();
+        int idx = s.indexOf("http://");
+        if (idx < 0) idx = s.indexOf("https://");
+        if (idx < 0) {
+            toast("В QR-коде нет адреса zmdrop");
+            return;
+        }
+        try {
+            Uri u = Uri.parse(s.substring(idx));
+            String host = u.getHost();
+            int port = u.getPort() > 0 ? u.getPort() : 47820;
+            String token = u.getQueryParameter("t");
+            if (host == null || host.isEmpty()) {
+                toast("Не понял адрес в QR-коде");
+                return;
+            }
+            if ("127.0.0.1".equals(host) || "localhost".equalsIgnoreCase(host)) {
+                toast("Это QR для компьютера — запусти zmdrop --show");
+                return;
+            }
+            manualConnect = true;
+            final String url = "http://" + host + ":" + port;
+            SharedPreferences.Editor ed = prefs.edit().putString("url", url);
+            if (token != null && !token.isEmpty()) ed.putString("token", token);
+            ed.apply();
+            toast("Нашёл " + host + " — подключаюсь");
+            showConnecting();
+            new Thread(() -> {
+                if (ping(url)) {
+                    load(url);
+                } else {
+                    ui.post(() -> {
+                        toast("Не отвечает: " + url);
+                        showError();
+                    });
+                }
+            }, "drop-qr").start();
+        } catch (Exception e) {
+            toast("Не понял QR-код");
+        }
     }
 
     private boolean ping(String base) {
@@ -532,6 +598,7 @@ public class MainActivity extends Activity {
     public class Bridge {
         @JavascriptInterface
         public void retry() {
+            manualConnect = false;
             showConnecting();
             prefs.edit().remove("url").apply();
             connectAsync();
@@ -548,6 +615,7 @@ public class MainActivity extends Activity {
             if (!addr.startsWith("http://") && !addr.startsWith("https://")) addr = "http://" + addr;
             if (addr.matches("^https?://[^/:]+$")) addr = addr + ":47820";
             final String url = addr.replaceAll("/+$", "");
+            manualConnect = true;
             new Thread(() -> {
                 if (ping(url)) {
                     SharedPreferences.Editor ed = prefs.edit().putString("url", url);
@@ -563,6 +631,11 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void settings() {
             ui.post(MainActivity.this::showSettings);
+        }
+
+        @JavascriptInterface
+        public void scanQr() {
+            ui.post(MainActivity.this::startQr);
         }
 
         @JavascriptInterface
@@ -599,6 +672,12 @@ public class MainActivity extends Activity {
             }
             pendingFiles.onReceiveValue(result);
             pendingFiles = null;
+            return;
+        }
+        if (requestCode == REQ_QR) {
+            if (resultCode == RESULT_OK && data != null) {
+                applyScanned(data.getStringExtra(QrScanActivity.EXTRA_RESULT));
+            }
             return;
         }
         if (requestCode == REQ_TREE) {
@@ -666,6 +745,7 @@ public class MainActivity extends Activity {
         if (apkReady != null) {
             try { unregisterReceiver(apkReady); } catch (Exception ignored) { }
         }
+        if (dlPanel != null) dlPanel.unregister();
         if (web != null) web.destroy();
         super.onDestroy();
     }

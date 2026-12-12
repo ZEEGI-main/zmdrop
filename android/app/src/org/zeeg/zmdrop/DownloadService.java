@@ -111,9 +111,11 @@ public class DownloadService extends Service {
         Uri tree = treeUri(this);
         if (tree == null) {
             notifyDone(name, "Папка для загрузок не выбрана", null, null);
+            DownloadPanel.send(this, name, 0, -1, DownloadPanel.FAILED, "Папка для загрузок не выбрана");
             return;
         }
 
+        DownloadPanel.send(this, name, 0, -1, DownloadPanel.RUNNING, "Подготовка…");
         Uri dirUri = DocumentsContract.buildDocumentUriUsingTree(
                 tree, DocumentsContract.getTreeDocumentId(tree));
         Uri partUri = null;
@@ -158,7 +160,8 @@ public class DownloadService extends Service {
                 total = totalFromRange(conn.getHeaderField("Content-Range"), written);
             }
             if (total < 0) {
-                long len = conn.getContentLengthLong();
+                long len = -1;   // getContentLengthLong() — только с Android 7
+                try { len = Long.parseLong(conn.getHeaderField("Content-Length")); } catch (Exception ignored) { }
                 if (len > 0) total = written + len;
             }
             if (mime == null || mime.isEmpty() || "*/*".equals(mime))
@@ -184,12 +187,14 @@ public class DownloadService extends Service {
                 throw new IllegalStateException("оборвалось: " + written + " из " + total);
             }
             finish(partUri, finalName, mime, "Готово · " + human(written));
-        } catch (Exception e) {
+        } catch (Throwable e) {   // и Error тоже: иначе исполнитель проглотит его молча
             String msg = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
             if (written == 0 && partUri != null) {
                 try { DocumentsContract.deleteDocument(getContentResolver(), partUri); } catch (Exception ignored) { }
             }
-            notifyDone(name, "Ошибка: " + msg + (written > 0 ? " · можно докачать" : ""), null, null);
+            String err = "Ошибка: " + msg + (written > 0 ? " · можно докачать" : "");
+            notifyDone(name, err, null, null);
+            DownloadPanel.send(this, name, written, total, DownloadPanel.FAILED, err);
         } finally {
             if (conn != null) conn.disconnect();
         }
@@ -235,6 +240,7 @@ public class DownloadService extends Service {
             sendBroadcast(ready);
         }
         notifyDone(finalName, text, view, install);
+        DownloadPanel.send(this, finalName, 1, 1, DownloadPanel.FINISHED, "Готово · " + text);
     }
 
     private static boolean isApk(String name, String mime) {
@@ -352,7 +358,7 @@ public class DownloadService extends Service {
         return m.find() ? Long.parseLong(m.group(1)) : -1;
     }
 
-    private static String human(long n) {
+    static String human(long n) {
         if (n < 1024) return n + " Б";
         double v = n;
         String[] u = {"КБ", "МБ", "ГБ", "ТБ"};
@@ -400,6 +406,7 @@ public class DownloadService extends Service {
         String text = total > 0 ? human(done) + " из " + human(total) : human(done);
         NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
         nm.notify(FG_ID, build("Скачивание: " + name, text, done, total, null));
+        DownloadPanel.send(this, name, done, total, DownloadPanel.RUNNING, null);
     }
 
     private void notifyDone(String name, String text, Intent view, PendingIntent install) {

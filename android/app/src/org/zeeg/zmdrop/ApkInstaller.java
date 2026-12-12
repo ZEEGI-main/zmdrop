@@ -26,7 +26,11 @@ final class ApkInstaller {
         Toast.makeText(act, "Готовлю установку…", Toast.LENGTH_SHORT).show();
         new Thread(() -> {
             try {
-                File dir = new File(act.getCacheDir(), "install");
+                // до Android 7 установщик не умеет content://, ему нужен обычный файл
+                // на общей памяти (её системный установщик прочитает сам)
+                boolean legacy = Build.VERSION.SDK_INT < Build.VERSION_CODES.N
+                        && act.getExternalCacheDir() != null;
+                File dir = new File(legacy ? act.getExternalCacheDir() : act.getCacheDir(), "install");
                 dir.mkdirs();
                 File[] old = dir.listFiles();
                 if (old != null) for (File f : old) f.delete();
@@ -40,7 +44,7 @@ final class ApkInstaller {
                     while ((n = in.read(buf)) > 0) os.write(buf, 0, n);
                 }
 
-                final Uri apk = ApkProvider.uriFor(act, out);
+                final Uri apk = legacy ? Uri.fromFile(out) : ApkProvider.uriFor(act, out);
                 act.runOnUiThread(() -> {
                     try {
                         Intent i = new Intent(Intent.ACTION_VIEW)
