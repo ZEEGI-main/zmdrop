@@ -1,13 +1,6 @@
 <p align="center"><a href="https://zeegi-main.github.io/zmdrop/"><img src="docs/screenshots/banner.png" alt="zmdrop: файлы между телефоном и ПК без облака"></a></p>
 
 <p align="center">
-  <a href="https://github.com/ZEEGI-main/zmdrop/releases/latest"><img alt="Релиз" src="https://img.shields.io/github/v/release/ZEEGI-main/zmdrop?color=69eab7&labelColor=101113&label=релиз"></a>
-  <img alt="Android 5.1+" src="https://img.shields.io/badge/Android-5.1%2B-69eab7?labelColor=101113&logo=android&logoColor=white">
-  <img alt="Python 3.9+" src="https://img.shields.io/badge/Python-3.9%2B-69eab7?labelColor=101113&logo=python&logoColor=white">
-  <a href="LICENSE"><img alt="MIT" src="https://img.shields.io/badge/лицензия-MIT-69eab7?labelColor=101113"></a>
-</p>
-
-<p align="center">
   <a href="https://zeegi-main.github.io/zmdrop/"><b>Сайт</b></a> ·
   <a href="https://github.com/ZEEGI-main/zmdrop/releases/latest"><b>Скачать APK</b></a> ·
   <a href="#установка"><b>Установка</b></a> ·
@@ -23,7 +16,7 @@
 
 ## Возможности
 
-| | |
+| Что | Как работает |
 | --- | --- |
 | **В обе стороны** | Перетащи файл в браузере, и он доступен на телефоне. Отправь с телефона, и он в `~/ZMDrop` на ПК. |
 | **Подключение по QR** | Наведи камеру на код из `zmdrop --show`: адрес и токен подставятся сами. |
