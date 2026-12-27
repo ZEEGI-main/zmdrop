@@ -1,74 +1,61 @@
-<p align="center"><img src="docs/screenshots/banner.png" alt="zmdrop"></p>
+<p align="center"><a href="https://zeegi-main.github.io/zmdrop/"><img src="docs/screenshots/banner.png" alt="zmdrop: файлы между телефоном и ПК без облака"></a></p>
 
 <p align="center">
-  <img alt="MIT" src="https://img.shields.io/badge/license-MIT-5eead4">
-  <img alt="Python" src="https://img.shields.io/badge/Python-3.9%2B-5eead4">
-  <img alt="Android" src="https://img.shields.io/badge/Android-5.1%2B-818cf8">
-  <a href="https://github.com/ZEEGI-main/zmdrop/releases/latest"><img alt="release" src="https://img.shields.io/github/v/release/ZEEGI-main/zmdrop?color=818cf8"></a>
+  <a href="https://github.com/ZEEGI-main/zmdrop/releases/latest"><img alt="Релиз" src="https://img.shields.io/github/v/release/ZEEGI-main/zmdrop?color=69eab7&labelColor=101113&label=релиз"></a>
+  <img alt="Android 5.1+" src="https://img.shields.io/badge/Android-5.1%2B-69eab7?labelColor=101113&logo=android&logoColor=white">
+  <img alt="Python 3.9+" src="https://img.shields.io/badge/Python-3.9%2B-69eab7?labelColor=101113&logo=python&logoColor=white">
+  <a href="LICENSE"><img alt="MIT" src="https://img.shields.io/badge/лицензия-MIT-69eab7?labelColor=101113"></a>
 </p>
 
-**zmdrop** — обмен файлами между телефоном и ПК по локальной сети: без облака,
-аккаунтов, кабелей и настройки на каждый раз. На ПК крутится маленький сервер
-на чистом Python, телефон подключается через приложение или браузер. Работает
-и на общем Wi-Fi, и на хотспоте телефона.
+<p align="center">
+  <a href="https://zeegi-main.github.io/zmdrop/"><b>Сайт</b></a> ·
+  <a href="https://github.com/ZEEGI-main/zmdrop/releases/latest"><b>Скачать APK</b></a> ·
+  <a href="#установка"><b>Установка</b></a> ·
+  <a href="#english"><b>English</b></a>
+</p>
 
-## Скриншоты
+**zmdrop** передаёт файлы между Android-телефоном и компьютером на Linux по
+локальной сети. Без облака, аккаунтов и кабелей. На ПК работает маленький сервер
+на чистом Python, телефон подключается через приложение или браузер. Подходит
+и домашний Wi-Fi, и хотспот телефона.
 
-| Телефон | Портал |
-| :---: | :---: |
-| <img src="docs/screenshots/app.png" width="330" alt="Приложение zmdrop"> | <img src="docs/screenshots/portal-mobile.png" width="330" alt="Портал на телефоне"> |
-
-<p align="center"><img src="docs/screenshots/portal-desktop.png" alt="Портал на ПК"></p>
-
-| Вход по токену | Выбор папки на телефоне |
-| :---: | :---: |
-| <img src="docs/screenshots/login.png" width="300" alt="Вход по токену"> | <img src="docs/screenshots/folder.png" width="300" alt="Папка загрузок"> |
+<p align="center"><img src="docs/screenshots/portal-desktop.png" alt="Портал zmdrop на компьютере"></p>
 
 ## Возможности
 
-- **В обе стороны:** перетащил файл в браузере — он на телефоне; нажал
-  «Скачать» на телефоне — файл в `~/ZMDrop` на ПК.
-- **Автообнаружение:** приложение находит ПК по UDP и запоминает адрес, даже
-  если IP сменился после переподключения к сети.
-- **Подключение по QR:** на экране подключения есть кнопка «Сканировать QR
-  с ПК» — навёл камеру на QR из `zmdrop --show`, и адрес с токеном
-  подставились сами, без ручного ввода.
-- **Токен:** все API закрыты токеном, который создаётся сам. Один раз ввёл —
-  браузер и приложение запоминают. В логах токен маскируется. После 5 неверных
-  попыток с одного IP — пауза 60 с (429), чтобы токен нельзя было перебирать.
-- **Свой загрузчик на Android:** папка выбирается один раз через системный
-  пикер (можно SD-карту), поддерживаются Range и докачка, прогресс и «Готово»
-  в уведомлении, кириллица в именах. Скачанный `zmdrop.apk` ставится сразу:
-  кнопка «Установить» в уведомлении или в приложении, без проводника.
-- **Три темы и настройки:** «Ночная смена», «Фарфор» и «Тихий порт», акценты,
-  плотность, отключение анимаций. Шрифты отдаёт сам сервер — интернет не нужен.
-  Экран подключения в приложении подстраивается под выбранную тему и помнит
-  недавние адреса ПК.
-- **Без Gradle:** сервер — только стандартная библиотека Python 3.9+; APK
-  собирается штатными `aapt2 + javac + d8 + apksigner`; для QR-сканера
-  подключён ZXing core (`android/libs/core-3.5.3.jar`).
-- **Автозапуск** через `systemd --user`, правила ufw только для частных сетей.
+| | |
+| --- | --- |
+| **В обе стороны** | Перетащи файл в браузере, и он доступен на телефоне. Отправь с телефона, и он в `~/ZMDrop` на ПК. |
+| **Подключение по QR** | Наведи камеру на код из `zmdrop --show`: адрес и токен подставятся сами. |
+| **Автообнаружение** | Приложение само находит ПК в сети, даже если его IP сменился. |
+| **Докачка** | Скачивание на телефон продолжается с места обрыва, прогресс виден в уведомлении. |
+| **Своя папка** | Папка на телефоне выбирается один раз, можно на SD-карте. |
+| **Доступ по токену** | Без токена файлы не открыть, перебор ограничен. |
+| **Три темы** | Акцентные цвета, плотность, отключение анимаций. Шрифты отдаёт сам сервер, интернет не нужен. |
+| **Без зависимостей** | Сервер использует только стандартную библиотеку Python, APK собирается без Gradle. |
+
+| Ночная смена | Фарфор | Тихий порт |
+| :---: | :---: | :---: |
+| <img src="docs/screenshots/theme-night.webp" width="260" alt="Тема «Ночная смена»"> | <img src="docs/screenshots/theme-porcelain.webp" width="260" alt="Тема «Фарфор»"> | <img src="docs/screenshots/theme-port.webp" width="260" alt="Тема «Тихий порт»"> |
 
 ## Установка
 
-### ПК (Linux)
+### 1. Компьютер (Linux)
 
 Нужен Python 3.9+ и, по желанию, `qrencode` для QR-кода.
 
 ```bash
 git clone https://github.com/ZEEGI-main/zmdrop.git
 cd zmdrop
-./server/zmdropd.py --install    # сервис systemd --user + команда zmdrop
+./server/zmdropd.py --install    # автозапуск + команда zmdrop
 zmdrop --show                    # адрес, токен и QR
 ```
 
-Файлы лежат в `~/ZMDrop` (меняется флагом `--dir`). Сервис стартует при входе
-в систему:
+> [!IMPORTANT]
+> Если телефон не видит компьютер, чаще всего мешает файрвол. Правила для ufw ниже.
 
-```bash
-systemctl --user status zmdrop
-journalctl --user -u zmdrop -f
-```
+<details>
+<summary><b>Правила для ufw</b></summary>
 
 Если включён ufw, открой порты **только для частных диапазонов** — сеть может
 меняться, поэтому не привязывайся к текущей подсети:
@@ -80,7 +67,22 @@ for net in 192.168.0.0/16 10.0.0.0/8 172.16.0.0/12; do
 done
 ```
 
-### Телефон (Android 5.1+)
+</details>
+
+<details>
+<summary><b>Где лежат файлы и как смотреть журнал</b></summary>
+
+Файлы лежат в `~/ZMDrop` (меняется флагом `--dir`). Сервис стартует при входе
+в систему:
+
+```bash
+systemctl --user status zmdrop
+journalctl --user -u zmdrop -f
+```
+
+</details>
+
+### 2. Телефон (Android 5.1+)
 
 1. Скачай APK из [Releases](https://github.com/ZEEGI-main/zmdrop/releases/latest)
    или прямо с портала ПК (`zmdrop.apk` в списке файлов).
@@ -95,7 +97,10 @@ done
 Без приложения тоже работает: открой в браузере ссылку из `zmdrop --show`
 (или отсканируй QR) — токен подставится сам.
 
-## Как это работает
+## Подробнее
+
+<details>
+<summary><b>Как это работает и API</b></summary>
 
 ```
 телефон ── Wi-Fi / хотспот ── ПК
@@ -120,7 +125,10 @@ done
 Все `/api/*`, кроме `ping`, требуют токен: `?t=…`, заголовок
 `X-ZMDrop-Token` или cookie, которую ставит портал.
 
-## Безопасность
+</details>
+
+<details>
+<summary><b>Безопасность</b></summary>
 
 - Токен (10 символов) создаётся при первом запуске и хранится в
   `~/.config/zmdrop/config.json` с правами `600`.
@@ -142,7 +150,10 @@ rm ~/.config/zmdrop/config.json
 systemctl --user restart zmdrop
 ```
 
-## Команды
+</details>
+
+<details>
+<summary><b>Все команды и ярлык в меню</b></summary>
 
 ```bash
 zmdrop                  # запустить вручную (если сервис выключен)
@@ -173,7 +184,10 @@ EOF
 Иконку можно взять из `server/icon.svg`:
 `~/.local/share/icons/hicolor/scalable/apps/zmdrop.svg`.
 
-## Сборка APK
+</details>
+
+<details>
+<summary><b>Сборка APK</b></summary>
 
 Нужен Android SDK (`ANDROID_HOME` или `~/Android/Sdk`), build-tools 34+ и JDK.
 
@@ -186,7 +200,10 @@ cd android
 `~/.android/debug.keystore` (создаётся при первой сборке). Для публикации
 в маркете замени ключ на свой.
 
-## Структура
+</details>
+
+<details>
+<summary><b>Структура проекта</b></summary>
 
 ```
 server/zmdropd.py        сервер: HTTP/UI/API, discovery, CLI
@@ -197,7 +214,10 @@ android/build.sh         сборка APK без Gradle
 docs/screenshots/        скриншоты для README
 ```
 
-## Ограничения
+</details>
+
+<details>
+<summary><b>Ограничения</b></summary>
 
 - ПК должен быть включён; сервер поднимается при входе в систему.
 - Нужна одна локальная сеть. В гостевых сетях с изоляцией клиентов
@@ -206,6 +226,11 @@ docs/screenshots/        скриншоты для README
   в недоверенной сети.
 - FAT32-флешка не примет файлы больше 4 ГБ — ограничение файловой системы.
 
+</details>
+
+> [!NOTE]
+> Трафик идёт по обычному HTTP без шифрования. Пользуйся zmdrop в сети, которой доверяешь.
+
 ## English
 
 zmdrop is a tiny zero-config file exchange between an Android phone and a Linux
@@ -213,6 +238,13 @@ PC on the same LAN. A stdlib-only Python server serves a dark web portal,
 files, and a token-protected API; UDP discovery finds the PC automatically. The
 Android app wraps the portal in a WebView with a custom SAF downloader
 (resume, SD-card support, notifications). No cloud, no accounts, no Gradle.
+
+```bash
+git clone https://github.com/ZEEGI-main/zmdrop.git && cd zmdrop
+./server/zmdropd.py --install && zmdrop --show
+```
+
+Then install the APK from [Releases](https://github.com/ZEEGI-main/zmdrop/releases/latest) and scan the QR code.
 
 ## Лицензия
 
