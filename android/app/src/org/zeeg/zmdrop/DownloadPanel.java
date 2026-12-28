@@ -53,9 +53,11 @@ final class DownloadPanel {
         box.setOrientation(LinearLayout.VERTICAL);
         box.setPadding(dp(14), dp(10), dp(14), dp(12));
         GradientDrawable bg = new GradientDrawable();
-        bg.setColor(0xF2271C2F);
+        // прогресс живёт поверх портала, в «Манге» он тоже чёрно-белый
+        boolean manga = "manga".equals(act.getSharedPreferences("zmdrop", Context.MODE_PRIVATE).getString("look_theme", ""));
+        bg.setColor(manga ? 0xF2000000 : 0xF2271C2F);
         bg.setCornerRadius(dp(14));
-        bg.setStroke(dp(1), 0x26FFFFFF);
+        bg.setStroke(dp(1), manga ? 0xFFFFFFFF : 0x26FFFFFF);
         box.setBackground(bg);
         box.setVisibility(View.GONE);
         if (Build.VERSION.SDK_INT >= 21) box.setElevation(dp(8));

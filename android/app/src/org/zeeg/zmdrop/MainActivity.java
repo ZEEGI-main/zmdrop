@@ -17,6 +17,7 @@ import android.os.Looper;
 import android.provider.DocumentsContract;
 import android.provider.Settings;
 import android.view.KeyEvent;
+import android.view.View;
 import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
@@ -129,6 +130,7 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         prefs = getSharedPreferences("zmdrop", MODE_PRIVATE);
+        paintBars();
 
         web = new WebView(this);
         web.setBackgroundColor(bgColor());
@@ -162,6 +164,24 @@ public class MainActivity extends Activity {
             }
         });
         web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public void onShowCustomView(View v, CustomViewCallback cb) {
+                if (fullView != null) { cb.onCustomViewHidden(); return; }
+                fullView = v;
+                fullDone = cb;
+                android.widget.FrameLayout decor = (android.widget.FrameLayout) getWindow().getDecorView();
+                barsBefore = decor.getSystemUiVisibility();
+                v.setBackgroundColor(0xFF000000);
+                decor.addView(v, new android.widget.FrameLayout.LayoutParams(-1, -1));
+                decor.setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                        | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                        | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
+                getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            }
+
+            @Override
+            public void onHideCustomView() { closeFull(); }
+
             @Override
             public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> cb,
                                              FileChooserParams params) {
@@ -367,6 +387,9 @@ public class MainActivity extends Activity {
         } else if ("port".equals(t)) {
             bg = "#0a1015"; panel = "#111a21"; text = "#e9f1f4"; muted = "#8ea1ab";
             line = "rgba(255,255,255,.09)"; accent = "#8fe3d2"; accent2 = "#6fb4ff";
+        } else if ("manga".equals(t)) {
+            bg = "#000000"; panel = "#121212"; text = "#ffffff"; muted = "#bdbdbd";
+            line = "rgba(255,255,255,.24)"; accent = "#ffffff"; accent2 = "#ff1f3d";
         } else {
             bg = "#17111b"; panel = "#211827"; text = "#f6edf4"; muted = "#9c889a";
             line = "rgba(255,255,255,.10)"; accent = "#ffb38a"; accent2 = "#c9b6ff";
@@ -378,10 +401,18 @@ public class MainActivity extends Activity {
                ";--ink:" + inkFor(accent) + ";";
     }
 
+    /** Полосы системы в цвет темы; у светлой оставляем тёмные, чтобы значки читались. */
+    private void paintBars() {
+        int c = "porcelain".equals(prefs.getString("look_theme", "night")) ? 0xFF0B0F17 : bgColor();
+        getWindow().setStatusBarColor(c);
+        getWindow().setNavigationBarColor(c);
+    }
+
     private int bgColor() {
         String t = prefs.getString("look_theme", "night");
         if ("porcelain".equals(t)) return 0xFFEDF0F4;
         if ("port".equals(t)) return 0xFF0A1015;
+        if ("manga".equals(t)) return 0xFF000000;
         return 0xFF17111B;
     }
 
@@ -641,11 +672,13 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void saveLook(String theme, String accent) {
             SharedPreferences.Editor ed = prefs.edit();
-            if ("night".equals(theme) || "porcelain".equals(theme) || "port".equals(theme))
+            if ("night".equals(theme) || "porcelain".equals(theme) || "port".equals(theme)
+                    || "manga".equals(theme))
                 ed.putString("look_theme", theme);
             if (accent != null && accent.matches("#[0-9a-fA-F]{6}")) ed.putString("look_accent", accent);
             else ed.remove("look_accent");
             ed.apply();
+            ui.post(MainActivity.this::paintBars);
         }
     }
 
@@ -705,11 +738,32 @@ public class MainActivity extends Activity {
 
     @Override
     public boolean onKeyDown(int keyCode, KeyEvent event) {
-        if (keyCode == KeyEvent.KEYCODE_BACK && web.canGoBack()) {
-            web.goBack();
-            return true;
-        }
-        return super.onKeyDown(keyCode, event);
+        if (keyCode != KeyEvent.KEYCODE_BACK) return super.onKeyDown(keyCode, event);
+        if (fullView != null) { closeFull(); return true; }
+        // сначала страница закрывает просмотр, настройки или выходит из папки
+        web.evaluateJavascript("!!(window.zmBack&&window.zmBack())", v -> {
+            if ("true".equals(v) || isFinishing()) return;
+            if (web.canGoBack()) web.goBack();
+            else finish();
+        });
+        return true;
+    }
+
+    /** Видео на весь экран: вид от WebView поверх окна. */
+    private View fullView;
+    private WebChromeClient.CustomViewCallback fullDone;
+    private int barsBefore;
+
+    private void closeFull() {
+        if (fullView == null) return;
+        android.view.ViewGroup decor = (android.view.ViewGroup) getWindow().getDecorView();
+        decor.removeView(fullView);
+        decor.setSystemUiVisibility(barsBefore);
+        getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        fullView = null;
+        WebChromeClient.CustomViewCallback cb = fullDone;
+        fullDone = null;
+        if (cb != null) cb.onCustomViewHidden();
     }
 
     @Override

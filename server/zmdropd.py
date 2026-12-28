@@ -28,14 +28,15 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 APP = "zmdrop"
-VERSION = "2.0.0"
+VERSION = "2.2.0"
 DEFAULT_PORT = 47820
 DISCOVERY_PORT = 47821
 DEFAULT_DIR = Path.home() / "ZMDrop"
 UI_FILE = Path(__file__).resolve().with_name("ui.html")
 LITE_UI_FILE = Path(__file__).resolve().with_name("ui-lite.html")   # для старых браузеров
 FONT_DIR = Path(__file__).resolve().with_name("fonts")
-FONTS = {"golos.woff2", "mono.woff2"}
+FONTS = {"golos.woff2", "mono.woff2", "head.woff2"}
+HERO_FILE = Path(__file__).resolve().with_name("hero.jpg")
 CHUNK = 1024 * 256
 
 CONFIG_DIR = Path(os.environ.get("XDG_CONFIG_HOME") or (Path.home() / ".config")) / APP
@@ -411,6 +412,8 @@ background:var(--accent);color:#241625;font-family:inherit}}
             return self._serve_manifest()
         if path == "/icon.svg":
             return self._serve_icon()
+        if path == "/hero.jpg":
+            return self._serve_hero()
         if path.startswith("/fonts/") and path.rsplit("/", 1)[-1] in FONTS:
             return self._serve_font(path.rsplit("/", 1)[-1])
         return self._error(404, "не найдено")
@@ -605,6 +608,18 @@ background:var(--accent);color:#241625;font-family:inherit}}
         self.send_header("Content-Type", "text/html; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-cache")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _serve_hero(self):
+        try:
+            body = HERO_FILE.read_bytes()
+        except OSError:
+            return self._error(404, "нет картинки")
+        self.send_response(200)
+        self.send_header("Content-Type", "image/jpeg")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "max-age=3600")
         self.end_headers()
         self.wfile.write(body)
 

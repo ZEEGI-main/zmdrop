@@ -5,3 +5,6 @@ android/*.apk
 android/*.apk.idsig
 *.part
 .DS_Store
+
+# личная картинка темы «Манга»; без неё тема работает, просто без кадра
+server/hero.jpg

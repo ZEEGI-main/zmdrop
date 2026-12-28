@@ -30,8 +30,8 @@ echo "[2/6] линковка"
   --java build/gen \
   --min-sdk-version 21 \
   --target-sdk-version 34 \
-  --version-code 12 \
-  --version-name 2.0.0 \
+  --version-code 14 \
+  --version-name 2.2.0 \
   --auto-add-overlay
 
 echo "[3/6] javac"

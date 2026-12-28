@@ -362,6 +362,7 @@ public class QrScanActivity extends Activity
         }
         if ("porcelain".equals(p.getString("look_theme", "night"))) return 0xFFF2553D;
         if ("port".equals(p.getString("look_theme", "night"))) return 0xFF8FE3D2;
+        if ("manga".equals(p.getString("look_theme", "night"))) return 0xFFFFFFFF;
         return 0xFFFFB38A;
     }
 
